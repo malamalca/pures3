@@ -899,6 +899,16 @@ class CalcKonstrukcije
                 throw new \Exception(sprintf('Konstrukcija %s nima podane izmenjave zraka.', $params->id));
             }
 
+            // ISO 13370, 7.4: enačba velja za klet kot celoto. Če je klet pod več elementi, se obseg in prostornina
+            // kleti razdelijo sorazmerno s površino elementa, da se členi sten in prezračevanja ne štejejo večkrat.
+            $delez = 1;
+            if (!empty($params->povrsinaTalNadKletjo)) {
+                $delez = $params->povrsina / $params->povrsinaTalNadKletjo;
+                $params = clone $params;
+                $params->obseg = $params->obseg * $delez;
+                $params->prostorninaKleti = $params->prostorninaKleti * $delez;
+            }
+
             $U_earth = 1 / (1 / $U_konstrukcije + $params->povrsina / (($params->povrsina * $params->U_tla) +
                 ($params->visinaNadTerenom * $params->obseg * $params->U_zid_nadTerenom) +
                 ($params->globina * $params->obseg * $params->U_zid) +

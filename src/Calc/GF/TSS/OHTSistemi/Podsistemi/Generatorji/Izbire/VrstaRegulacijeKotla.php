@@ -40,7 +40,7 @@ enum VrstaRegulacijeKotla: string
             return 0;
         } else {
             return ($okolje->zunanjaT[$mesec] - $okolje->projektnaZunanjaT) /
-                ($cona->notranjaTOgrevanje / $okolje->projektnaZunanjaT);
+                ($cona->notranjaTOgrevanje - $okolje->projektnaZunanjaT);
         }
     }
 }

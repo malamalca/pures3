@@ -78,9 +78,26 @@ enum TipPlinskiKotel: string
             self::NizkotemperaturniSpecialniAtmosferski,
             self::NizkotemperaturniVentilatorski => (87.5 + 1.5 * log10($nazivnaMoc)) / 100,
 
-            // todo: v tabelah je (91 + ...); v excelu pa (94 + ...
+            // todo: v tabelah je (91 + ...); excel pri ogrevanju uporablja (94 + ...), pri TSV pa (91 + ...),
+            // glej izkoristekPolneObremenitveTSV()
             self::Kondenzacijski => (94 + 1 * log10($nazivnaMoc)) / 100,
         };
+    }
+
+    /**
+     * Izkoristek pri 100 % za pripravo TSV (tabela 13)
+     * Pri ogrevanju excel za kondenzacijski kotel uporablja (94 + ...), pri TSV pa vrednost iz tabele (91 + ...).
+     *
+     * @param float $nazivnaMoc Nazivna moč kotla v kW
+     * @return float
+     */
+    public function izkoristekPolneObremenitveTSV($nazivnaMoc)
+    {
+        if ($this == self::Kondenzacijski) {
+            return (91 + 1 * log10(min($nazivnaMoc, 400))) / 100;
+        }
+
+        return $this->izkoristekPolneObremenitve($nazivnaMoc);
     }
 
     /**

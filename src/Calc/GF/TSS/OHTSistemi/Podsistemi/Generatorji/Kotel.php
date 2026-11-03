@@ -20,6 +20,7 @@ class Kotel extends Generator
     public ?float $izkoristekPolneObremenitve;
     public ?float $izkoristekVmesneObremenitve;
 
+    private bool $izkoristekPolneObremenitveNastavljen = false;
     private array $beta_h_g = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     private string $tipKotlaClass;
 
@@ -54,6 +55,7 @@ class Kotel extends Generator
 
         if (isset($config->izkoristekPolneObremenitve)) {
             $this->izkoristekPolneObremenitve = $config->izkoristekPolneObremenitve;
+            $this->izkoristekPolneObremenitveNastavljen = true;
         }
         if (isset($config->izkoristekVmesneObremenitve)) {
             $this->izkoristekVmesneObremenitve = $config->izkoristekVmesneObremenitve;
@@ -113,7 +115,12 @@ class Kotel extends Generator
      */
     private function toplotneIzgubeTSV($vneseneIzgube, $sistem, $cona, $okolje, $params = [])
     {
+        // pri pripravi TSV se uporabi izkoristek iz tabele 13 (kondenzacijski kotel: 91 + log Pn),
+        // razen če ga je uporabnik podal sam
         $izk100 = $this->izkoristekPolneObremenitve;
+        if (!$this->izkoristekPolneObremenitveNastavljen && method_exists($this->tip, 'izkoristekPolneObremenitveTSV')) {
+            $izk100 = $this->tip->izkoristekPolneObremenitveTSV($this->nazivnaMoc);
+        }
         $f_kor100 = $this->tip->korekcijskiFaktorIzkoristkaPolneObremenitve();
 
         $temperaturaOkolice =
@@ -172,7 +179,10 @@ class Kotel extends Generator
             $Q_w_g_rwg_env = $this->tip->faktorIzgubSkoziOvoj() * $q_w_g_T * $this->nazivnaMoc / $izk100 *
                 ($t_w_100 * $stDniTSV + ($stUrNaDanTSV - $t_w_100) * ($stDniTSV - $d_h_rod));
 
-            $this->vracljiveIzgube['tsv'][$mesec] = ($this->vracljiveIzgube['tsv'][$mesec] ?? 0) + $Q_w_g_rwg_env;
+            // izgube kotla v neogrevanem prostoru (npr. kotlovnica) niso vračljive v cono
+            $delezVracljivih = $this->lokacija == VrstaLokacijeNamestitve::OgrevanProstor ? 1 : 0;
+            $this->vracljiveIzgube['tsv'][$mesec] =
+                ($this->vracljiveIzgube['tsv'][$mesec] ?? 0) + $Q_w_g_rwg_env * $delezVracljivih;
         }
     }
 

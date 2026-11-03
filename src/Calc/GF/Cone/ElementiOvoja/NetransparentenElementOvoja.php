@@ -38,6 +38,9 @@ class NetransparentenElementOvoja extends ElementOvoja
     public ?float $visinaNadTerenom;
     public ?float $prostorninaKleti;
     public ?float $izmenjavaZraka;
+    // skupna površina vseh tal nad isto neogrevano kletjo (vsi elementi in cone); če je podana, se obseg in
+    // prostornina kleti razdelijo na elemente sorazmerno s površino (ISO 13370, 7.4 velja za klet kot celoto)
+    public ?float $povrsinaTalNadKletjo;
 
     /**
      * Loads configuration from json|stdClass
@@ -134,6 +137,9 @@ class NetransparentenElementOvoja extends ElementOvoja
             $this->prostorninaKleti = gettype($config->prostorninaKleti) == 'string' ?
                 (float)$EvalMath->e($config->prostorninaKleti) :
                 $config->prostorninaKleti;
+        }
+        if (!empty($config->povrsinaTalNadKletjo)) {
+            $this->povrsinaTalNadKletjo = (float)$config->povrsinaTalNadKletjo;
         }
         if (!empty($config->izmenjavaZraka)) {
             $this->izmenjavaZraka = gettype($config->izmenjavaZraka) == 'string' ?
@@ -293,6 +299,7 @@ class NetransparentenElementOvoja extends ElementOvoja
             'visinaNadTerenom' => $this->visinaNadTerenom ?? null,
             'prostorninaKleti' => $this->prostorninaKleti ?? null,
             'izmenjavaZraka' => $this->izmenjavaZraka ?? null,
+            'povrsinaTalNadKletjo' => $this->povrsinaTalNadKletjo ?? null,
         ];
 
         $result = \App\Lib\CalcKonstrukcije::izracunajVplivZemljine(
