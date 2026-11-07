@@ -6,7 +6,6 @@ namespace App\Calc\GF\TSS\OHTSistemi\Sistemi;
 use App\Calc\GF\Cone\Cona;
 use App\Calc\GF\TSS\OHTSistemi\OHTSistem;
 use App\Calc\GF\TSS\TSSInterface;
-use App\Calc\GF\TSS\TSSPorociloNiz;
 use App\Calc\GF\TSS\TSSVrstaEnergenta;
 
 class Hlajenje extends TSSInterface
@@ -197,13 +196,8 @@ class Hlajenje extends TSSInterface
                 $elektricnaEnergija;
         }
 
-        $obnovljivaEnergija = array_sum($this->obnovljivaEnergija);
-        if (count($this->obnovljivaEnergija) > 0 && $obnovljivaEnergija != 0) {
-            //$this->energijaPoEnergentih[TSSVrstaEnergenta::Okolje->value] = $obnovljivaEnergija;
-            $this->energijaPoEnergentih[TSSVrstaEnergenta::Okolje->value] =
-                ($this->energijaPoEnergentih[TSSVrstaEnergenta::Okolje->value] ?? 0) +
-                $obnovljivaEnergija;
-        }
+        // obnovljivaEnergija pri hlajenju je odvedena toplota (odbitek zgoraj), ne obnovljiv vir iz okolja:
+        // energent "okolje" se pri hlajenju ne poroča (enako kot v orodju Excel).
     }
 
     /**
@@ -220,14 +214,6 @@ class Hlajenje extends TSSInterface
         $sistem->generatorji = $this->generatorji;
 
         $sistem->energijaPoEnergentih = $this->energijaPoEnergentih;
-        $sistem->porociloNizi[] = new TSSPorociloNiz(
-            'QCenv',
-            'Q<sub>C,environment,del</sub>; Q<sub>C,an,environment,del</sub>',
-            'Obnovljiva energija',
-            $this->obnovljivaEnergija,
-            2,
-            true
-        );
 
         return $sistem;
     }

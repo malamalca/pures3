@@ -244,8 +244,8 @@ abstract class OHTSistem extends TSSSistem
             $this->potrebnaElektricnaEnergija =
                 array_sum_values($this->potrebnaElektricnaEnergija, $this->hlajenje->potrebnaElektricnaEnergija);
 
-            $this->obnovljivaEnergija =
-                array_sum_values($this->obnovljivaEnergija, $this->hlajenje->obnovljivaEnergija);
+            // obnovljivaEnergija hlajenja je odvedena toplota (notranji odbitek), ne obnovljiv vir iz okolja:
+            // v obnovljivaEnergija sistema se zato ne prišteva
 
             foreach ($this->hlajenje->energijaPoEnergentih as $energentId => $energija) {
                 if ($energija != 0) {

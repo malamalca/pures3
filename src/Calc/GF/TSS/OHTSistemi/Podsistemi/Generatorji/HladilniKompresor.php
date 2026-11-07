@@ -232,7 +232,10 @@ class HladilniKompresor extends Generator
     }
 
     /**
-     * Uporabljena obnovljiva energija iz okolja
+     * Toplota, ki jo hladilni kompresor odvede (obremenitev brez električne energije kompresorja).
+     *
+     * Sistem hlajenja jo odšteje od potrebne energije, da ostane dovedena električna energija.
+     * Ne gre za obnovljivo energijo iz okolja in se ne poroča kot energent "okolje".
      *
      * @param array $vneseneIzgube Vnesene izgube
      * @param \App\Calc\GF\TSS\OHTSistemi\OHTSistem $sistem Podatki sistema
@@ -243,8 +246,6 @@ class HladilniKompresor extends Generator
      */
     public function obnovljivaEnergija($vneseneIzgube, $sistem, $cona, $okolje, $params = [])
     {
-        $namen = $params['namen'];
-
         foreach (array_keys(Calc::MESECI) as $mesec) {
             $this->obnovljivaEnergija['hlajenje'][$mesec] =
                 $vneseneIzgube[$mesec] - $this->toplotneIzgube['hlajenje'][$mesec] - $this->E_C_gen[$mesec];
@@ -267,7 +268,7 @@ class HladilniKompresor extends Generator
         $this->porociloPodatki[] = new TSSPorociloPodatek(
             '',
             'Vrsta regulacije',
-            $this->vrstaRegulacije->getOrdinal() == 0 ? 'Inverter' : 'On/Off',
+            $this->vrstaRegulacije->toString(),
             ''
         );
 

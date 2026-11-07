@@ -44,6 +44,11 @@ final class SplitHladilniOHTSistemTest extends TestCase
         $expected = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.49, 4.63, 0.0, 0.0, 0.0, 0.0];
         $this->assertEquals($expected, $roundedResult);
 
+        // dovedena energija je samo električna energija kompresorja (obremenitev se odšteje), brez okolja
+        // (Excel: EC,del = 4,49 + 4,63 kWh)
+        $this->assertEqualsWithDelta(9.13, $sistem->energijaPoEnergentih['elektrika'], 0.01);
+        $this->assertArrayNotHasKey('okolje', $sistem->energijaPoEnergentih);
+
         $config = <<<EOT
         {
             "vrsta": "splitHlajenje",

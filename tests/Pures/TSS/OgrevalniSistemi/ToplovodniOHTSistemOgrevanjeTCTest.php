@@ -214,7 +214,7 @@ final class ToplovodniOHTSistemOgrevanjeTCTest extends TestCase
 
         $potrebnaEnergija = $sistem->generatorji[0]->E_tc['ogrevanje'];
         $roundedResult = array_map(fn($el) => round($el, 2), $potrebnaEnergija);
-        $expected = [444.07, 285.82, 165.03, 66.42, 11.38, 0.00, 0.00, 0.00, 11.23, 87.32, 294.86, 445.45];
+        $expected = [524.37, 337.51, 194.87, 78.43, 13.44, 0.00, 0.00, 0.00, 13.27, 103.11, 348.18, 526.01];
         $this->assertEquals($expected, $roundedResult);
 
         $potrebnaElektricnaEnergija = $sistem->generatorji[0]->potrebnaElektricnaEnergija['ogrevanje'];
@@ -229,7 +229,7 @@ final class ToplovodniOHTSistemOgrevanjeTCTest extends TestCase
 
         $obnovljivaEnergija = $sistem->ogrevanje->obnovljivaEnergija;
         $roundedResult = array_map(fn($el) => round($el, 2), $obnovljivaEnergija);
-        $expected = [935.08, 601.85, 347.51, 139.86, 23.96, 0.00, 0.00, 0.00, 23.66, 183.86, 620.89, 937.99];
+        $expected = [854.77, 550.16, 317.66, 127.85, 21.91, 0.00, 0.00, 0.00, 21.62, 168.07, 567.56, 857.43];
         $this->assertEquals($expected, $roundedResult);
     }
 }

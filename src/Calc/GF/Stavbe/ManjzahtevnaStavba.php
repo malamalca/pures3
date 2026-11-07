@@ -156,6 +156,9 @@ class ManjzahtevnaStavba extends Stavba
                 }
             }
 
+            // razčlenitev OHT po namenih (ogrevanje, hlajenje, TSV) se doda enkrat na sistem, ne za vsak energent
+            $ohtRazclenjen = false;
+
             foreach ((array)$sistem->energijaPoEnergentih as $energent => $energija) {
                 if ($energija > 0) {
                     // če je energija manjška kot nič pomeni, da je proizvedena in se je porabila v stavbi
@@ -164,6 +167,13 @@ class ManjzahtevnaStavba extends Stavba
                         $energija * TSSVrstaEnergenta::from($energent)->utezniFaktor('tsg');
 
                     $tss = $sistem->tss;
+                    if ($tss == 'oht') {
+                        if ($ohtRazclenjen) {
+                            $tss = null;
+                        } else {
+                            $ohtRazclenjen = true;
+                        }
+                    }
                     if ($tss == 'oht') {
                         if (isset($sistem->ogrevanje)) {
                             foreach ((array)$sistem->ogrevanje->energijaPoEnergentih as $energentOgr => $energijaOgr) {
@@ -183,7 +193,7 @@ class ManjzahtevnaStavba extends Stavba
                                     ($this->energijaTSSPoEnergentih['tsv'][$energentTsv] ?? 0) + $energijaTsv;
                             }
                         }
-                    } else {
+                    } elseif ($tss !== null) {
                         $this->energijaTSSPoEnergentih[$tss][$energent] =
                             ($this->energijaTSSPoEnergentih[$tss][$energent] ?? 0) + $energija;
                     }

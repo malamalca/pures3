@@ -170,7 +170,11 @@ class SplitSistemKlima extends Generator
     }
 
     /**
-     * Uporabljena obnovljiva energija iz okolja
+     * Toplota, ki jo split sistem odvede (obremenitev brez električne energije kompresorja).
+     *
+     * Toplotne izgube generatorja so električna energija, ki se prišteje potrebni energiji. Sistem hlajenja
+     * mora zato odšteti obremenitev, da ostane dovedena električna energija. Ne gre za obnovljivo energijo
+     * iz okolja in se ne poroča kot energent "okolje".
      *
      * @param array $vneseneIzgube Vnesene izgube
      * @param \App\Calc\GF\TSS\OHTSistemi\OHTSistem $sistem Podatki sistema
@@ -184,7 +188,7 @@ class SplitSistemKlima extends Generator
         $namen = $params['namen'];
 
         foreach (array_keys(Calc::MESECI) as $mesec) {
-            $this->obnovljivaEnergija[$namen][$mesec] = 0;
+            $this->obnovljivaEnergija[$namen][$mesec] = $vneseneIzgube[$mesec];
         }
     }
 

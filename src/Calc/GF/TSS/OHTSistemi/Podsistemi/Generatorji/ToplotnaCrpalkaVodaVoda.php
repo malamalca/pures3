@@ -9,6 +9,16 @@ use App\Lib\Calc;
 
 class ToplotnaCrpalkaVodaVoda extends Generator
 {
+    // referenčni preskusni pogoj nazivnega COP (W10/W35): temperatura kondenzacije in vira [°C]
+    public const TEMPERATURA_KONDENZACIJE_REF = 35;
+    public const TEMPERATURA_VIRA_REF = 10;
+
+    // relativna toplotna moč glede na temperaturo vira in temperaturo ponora (35, 40, 55 °C)
+    public const RELATIVNA_MOC = [
+        10 => [35 => 1.07, 40 => 1.05, 55 => 0.98],
+        15 => [35 => 1.20, 40 => 1.18, 55 => 1.11],
+    ];
+
     public float $nazivniCOP;
     public float $temperaturaVira;
 
@@ -61,7 +71,10 @@ class ToplotnaCrpalkaVodaVoda extends Generator
         if ($namen != 'tsv') {
             $faktorRezima = $sistem->ogrevanje->rezim->faktorDeltaTempTC();
         }
-         $dejanskiCOP = $this->nazivniCOP * $faktorRezima;
+
+        // korekcija nazivnega COP za temperaturo ponora in vira (EN 15316-4-2, Annex C)
+        $temperaturaPonora = $sistem->{$namen}->rezim->temperaturaPonora();
+        $dejanskiCOP = $this->nazivniCOP * $this->faktorTemperature($temperaturaPonora) * $faktorRezima;
 
         // TODO: korektura odvisno od vrste prenosnikov
         //  - radiatorji lookup glede na % ($FC_i_round+2) * 10
@@ -82,6 +95,23 @@ class ToplotnaCrpalkaVodaVoda extends Generator
             $this->E_tc[$namen][$mesec] = ($this->E_tc[$namen][$mesec] ?? 0) + $E_tc[$mesec];
             $this->potrebnaElektricnaEnergija[$namen][$mesec] = 0;
         }
+    }
+
+    /**
+     * Razmerje Carnotovih COP pri dejanskih in referenčnih temperaturah (konstanten eksergijski izkoristek)
+     *
+     * COP_opr = COP_nazivni * COP_Carnot,opr / COP_Carnot,ref (EN 15316-4-2, Annex C, enačba C.4)
+     *
+     * @param float $temperaturaPonora Temperatura ponora [°C]
+     * @return float
+     */
+    public function faktorTemperature(float $temperaturaPonora): float
+    {
+        $kondenzacija = self::TEMPERATURA_KONDENZACIJE_REF;
+        $carnotOpr = ($temperaturaPonora + 273.15) / ($temperaturaPonora - $this->temperaturaVira);
+        $carnotRef = ($kondenzacija + 273.15) / ($kondenzacija - self::TEMPERATURA_VIRA_REF);
+
+        return $carnotOpr / $carnotRef;
     }
 
     /**
@@ -126,7 +156,7 @@ class ToplotnaCrpalkaVodaVoda extends Generator
         $dejanskaMoc = [];
         $cop = [];
         $namen = $params['namen'] ?? 'ogrevanje';
-        $faktorMoci = $this->temperaturaVira == 10 ? 1.05 : 1.18;
+        $faktorMoci = self::RELATIVNA_MOC[(int)$this->temperaturaVira][$sistem->{$namen}->rezim->temperaturaPonora()];
 
         $Q_tc_dej = $this->nazivnaMoc * $faktorMoci;
 
