@@ -41,6 +41,9 @@ class Cona
     public float $etaznaVisina = 0;
     public int $steviloEtaz = 0;
 
+    // število dni uporabe cone v letu (vpliv na obratovanje pomožnih naprav kotla pri pripravi TSV)
+    public int $dniUporabe = 365;
+
     public float $deltaPsi = 0;
 
     public float $volumenZrakaOgrevanje = 0;
@@ -160,8 +163,9 @@ class Cona
         }
 
         if (!empty($this->options['referencnaStavba'])) {
-            // todo: za rekonstrukcije n50=2
-            $config->infiltracija->n50 = 1.5;
+            // tesnost ovoja referenčne stavbe (TSG-1-004, tabela referenčnih stavb): n50 = 1,5 h-1,
+            // za rekonstruirane stavbe 2,0 h-1
+            $config->infiltracija->n50 = ($this->options['tipGradnje'] ?? 'nova') == 'rekonstrukcija' ? 2 : 1.5;
             $config->toplotnaKapaciteta = 260000;
             $config->deltaPsi = 0;
 

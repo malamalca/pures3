@@ -100,7 +100,9 @@ class ToplotnaCrpalkaVodaVoda extends Generator
     /**
      * Razmerje Carnotovih COP pri dejanskih in referenčnih temperaturah (konstanten eksergijski izkoristek)
      *
-     * COP_opr = COP_nazivni * COP_Carnot,opr / COP_Carnot,ref (EN 15316-4-2, Annex C, enačba C.4)
+     * COP_opr = COP_nazivni * COP_Carnot,opr / COP_Carnot,ref
+     * (EN 15316-4-2:2017, Annex D, enačba D.2; v izdaji 2008 Annex C, enačba C.4; TSG-1-004, točka 10.7 (7)
+     * napotuje na točko 6.7.2.2 standarda)
      *
      * @param float $temperaturaPonora Temperatura ponora [°C]
      * @return float

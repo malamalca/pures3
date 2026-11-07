@@ -370,4 +370,37 @@ final class RazvodTSVTest extends TestCase
 
         $this->assertEqualsWithDelta($pricakovano, array_sum($izgube['tsv']), 0.01);
     }
+
+    public function testVracljiveIzgubeCrpalkeVOgrevaniConiInIzvenNje(): void
+    {
+        $cona = new \stdClass();
+        $cona->dolzina = 10;
+        $cona->sirina = 8;
+        $cona->steviloEtaz = 3;
+        $cona->etaznaVisina = 3;
+        $cona->notranjaTOgrevanje = 20;
+
+        $konfiguracija = fn(string $crpalka) => <<<EOT
+        {
+            "vrsta": "toplavoda",
+            "crpalka": $crpalka,
+            "ceviHorizontaliVodi": {},
+            "ceviDvizniVodi": {},
+            "ceviPrikljucniVodi": {}
+        }
+        EOT;
+
+        // privzeto je črpalka v ogrevani coni: 25 % pomožne energije se vrne v cono
+        $razvod = new RazvodTSV($konfiguracija('{}'));
+        $energija = $razvod->potrebnaElektricnaEnergija(null, null, $cona, null, ['namen' => 'tsv']);
+        $this->assertGreaterThan(0, array_sum($energija['tsv']));
+        $this->assertEqualsWithDelta(0.25 * array_sum($energija['tsv']), array_sum($razvod->vracljiveIzgubeAux['tsv']), 1e-9);
+        $this->assertEqualsWithDelta(0.25 * array_sum($energija['tsv']), array_sum($razvod->vracljiveIzgubeTSV['tsv']), 1e-9);
+
+        // črpalka izven ogrevane cone: v cono se ne vrne nič, vrne se le v sistem TSV
+        $razvod = new RazvodTSV($konfiguracija('{"vOgrevaniConi": false}'));
+        $energija = $razvod->potrebnaElektricnaEnergija(null, null, $cona, null, ['namen' => 'tsv']);
+        $this->assertSame(0.0, (float)array_sum($razvod->vracljiveIzgubeAux['tsv']));
+        $this->assertEqualsWithDelta(0.25 * array_sum($energija['tsv']), array_sum($razvod->vracljiveIzgubeTSV['tsv']), 1e-9);
+    }
 }

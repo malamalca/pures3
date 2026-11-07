@@ -166,4 +166,25 @@ class IzracunConeTest extends TestCase
         $this->assertEquals(30.67, round($cona->specLetnaToplota, 2));
         $this->assertEquals(0.46, round($cona->specLetniHlad, 2));
     }
+
+    public function testTesnostOvojaReferencneStavbe(): void
+    {
+        $coneIn = json_decode(
+            file_get_contents(PROJECTS . 'Pures' . DS . 'TestniProjekt' . DS . 'podatki' . DS . 'cone.json')
+        );
+
+        $n50 = function (array $options) use ($coneIn) {
+            $konstrukcije = new \stdClass();
+            $konstrukcije->transparentne = [];
+            $konstrukcije->netransparentne = [];
+
+            return (new Cona($konstrukcije, json_decode((string)json_encode($coneIn[0])), $options))->infiltracija->n50;
+        };
+
+        $this->assertSame(1.5, (float)$n50(['referencnaStavba' => true]));
+        $this->assertSame(1.5, (float)$n50(['referencnaStavba' => true, 'tipGradnje' => 'nova']));
+        $this->assertSame(2.0, (float)$n50(['referencnaStavba' => true, 'tipGradnje' => 'rekonstrukcija']));
+        // brez referenčne stavbe se n50 ne spreminja
+        $this->assertSame(0.6, (float)$n50(['tipGradnje' => 'rekonstrukcija']));
+    }
 }

@@ -11,6 +11,11 @@ class PosrednoOgrevanHranilnik extends Hranilnik
     public bool $znotrajOvoja;
 
     /**
+     * Nazivna moč polnilne črpalke P_p [W] (podatek proizvajalca); kadar ni podana, velja enačba (152).
+     */
+    public ?float $mocCrpalke = null;
+
+    /**
      * Class Constructor
      *
      * @param \stdClass|string|null $config Configuration
@@ -39,6 +44,37 @@ class PosrednoOgrevanHranilnik extends Hranilnik
 
         $this->istiProstorKotGrelnik = !empty($config->istiProstorKotGrelnik);
         $this->znotrajOvoja = !empty($config->znotrajOvoja);
+        $this->mocCrpalke = isset($config->mocCrpalke) ? (float)$config->mocCrpalke : null;
+    }
+
+    /**
+     * Polnjenje posredno ogrevanega hranilnika: električna energija črpalke in vračljivi deleži
+     *
+     * @param float $toplotaGeneratorja Toplota, ki jo generator odda hranilniku v mesecu [kWh]
+     * @param float $nazivnaMocGeneratorja Nazivna moč generatorja [kW]
+     * @return array{elektricnaEnergija: float, vracljivaVOgrevniMedij: float, vracljivaVZrak: float}
+     */
+    public function polnjenje(float $toplotaGeneratorja, float $nazivnaMocGeneratorja): array
+    {
+        // t - čas delovanja črpalke [h]
+        // enačba 153
+        $t_p = $toplotaGeneratorja * 1.1 / $nazivnaMocGeneratorja;
+
+        // nazivna moč črpalke [W]. Podatek proizvajalca ali prevzeta vrednost
+        // enačba 152
+        $P_p = $this->mocCrpalke ?? 44 + 0.005 * pow($this->volumen, 1.43);
+
+        // potrebna električna energija za pogon črpalke [kWh]
+        // enačba 151
+        $W_w_s_aux = 0.001 * $P_p * $t_p;
+
+        return [
+            'elektricnaEnergija' => $W_w_s_aux,
+            // delež vrnjene energije v ogrevni medij (enačba 155)
+            'vracljivaVOgrevniMedij' => $W_w_s_aux * 0.25,
+            // delež vrnjene energije v okoliški zrak, če je črpalka v ogrevanem prostoru (coni) (enačba 156)
+            'vracljivaVZrak' => $W_w_s_aux * 0.25 * ($this->znotrajOvoja ? 1 : 0),
+        ];
     }
 
     /**

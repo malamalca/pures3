@@ -74,7 +74,11 @@ class IzracunCone extends Command
                 $cona = new Cona(
                     $referencneKonstrukcije,
                     $conaConfig,
-                    ['referencnaStavba' => true, 'leto' => $letoProjekta]
+                    [
+                        'referencnaStavba' => true,
+                        'leto' => $letoProjekta,
+                        'tipGradnje' => $splosniPodatki->stavba->tip ?? 'nova',
+                    ]
                 );
                 $cona->analiza($okolje);
                 $coneOut[] = $cona->export();

@@ -21,6 +21,7 @@
             "etaznaVisina": {"oneOf": [{"type": "number"}, {"type": "string"}], "description": "Etažna višina cone H [m]"},
             "steviloEtaz": {"type": "integer", "description": "Število etaž v coni n [-]"},
 
+            "dniUporabe": {"type": "integer", "minimum": 1, "maximum": 365, "description": "Število dni uporabe cone v letu. Privzeta vrednost je 365."},
             "deltaPsi": {"type": "number", "description": "Dodatek spec. koeficientu transmisijskih toplotnih izgub zaradi toplotnih mostov ΔΨ<sub>tb</sub> [W/(m²K)]"},
 
             "notranjaTOgrevanje": {"type": "number", "description": "Notranja operativna temperatura v času ogrevanja θ<sub>op</sub> [°C]"},

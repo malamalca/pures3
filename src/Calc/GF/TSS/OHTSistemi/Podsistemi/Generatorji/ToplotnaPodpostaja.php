@@ -199,30 +199,12 @@ class ToplotnaPodpostaja extends Generator
                 if (!empty($sistem->hranilniki)) {
                     foreach ($sistem->hranilniki as $hranilnik) {
                         if ($hranilnik instanceof PosrednoOgrevanHranilnik) {
-                            // POLNJENJE POSREDNO OGREVANEGA HRANILNIKA
-                            // t - čas delovanja črpalke [h]
-                            // enačba 153
-                            $t_p = ($vneseneIzgube[$mesec] ?? 0) *
-                                $this->delezPokrivanjaEnegije * 1.1 /
-                                $this->nazivnaMoc;
-
-                            // nazivna moč črpalke [W]. Podatek proizvajalca ali prevzeta vrednost
-                            // todo: to lahko uporabnik določi kot podatek v $config
-                            // todo: ta del se prestavi v PosrednoOgrevanHranilnik
-                            // enačba 152
-                            $P_p = 44 + 0.005 * pow($hranilnik->volumen, 1.43);
-
-                            // potrebna električna energija za pogon črpalke [kWh]
-                            // enačba 151
-                            $W_w_s_aux = 0.001 * $P_p * $t_p;
-
-                            // Delež vrnjene energije v ogrevni medij
-                            // enačba 155
-                            $Q_w_rww_s = $W_w_s_aux * 0.25;
-
-                            // Delež vrnjene energije v okoliški zrak, če je črpalka nameščena v ogrevanem prostoru (coni):
-                            // enačba 156
-                            $Q_w_rwh_s = $W_w_s_aux * 0.25 * ($hranilnik->znotrajOvoja ? 1 : 0);
+                            // POLNJENJE POSREDNO OGREVANEGA HRANILNIKA (enačbe 151–156)
+                            $toplotaHranilniku = ($vneseneIzgube[$mesec] ?? 0) * $this->delezPokrivanjaEnegije;
+                            $polnjenje = $hranilnik->polnjenje($toplotaHranilniku, $this->nazivnaMoc);
+                            $W_w_s_aux = $polnjenje['elektricnaEnergija'];
+                            $Q_w_rww_s = $polnjenje['vracljivaVOgrevniMedij'];
+                            $Q_w_rwh_s = $polnjenje['vracljivaVZrak'];
 
                             ////////////////////////////////////////////////////////////////////////////////////////////
                             $this->potrebnaElektricnaEnergija['tsv'][$mesec] = $W_w_s_aux;

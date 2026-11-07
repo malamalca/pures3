@@ -179,6 +179,8 @@ class RazvodTSV extends Razvod
             $this->crpalka->casDelovanja ??= $this->izracunCasaDelovanjaCrpalke($cona);
             $steviloUrCrpalke = $this->crpalka->casDelovanja;
 
+            $crpalkaVOgrevaniConi = $this->crpalka->vOgrevaniConi ?? true;
+
             foreach (array_keys(Calc::MESECI) as $mesec) {
                 $stDni = Calc::steviloDni($mesec);
                 $stUr = $stDni * 24;
@@ -211,10 +213,10 @@ class RazvodTSV extends Razvod
                 // Excel vračljivih izgub črpalke TSV ne upošteva
                 $this->vracljiveIzgubeTSV[$namen][$mesec] = 0.25 * $this->potrebnaElektricnaEnergija[$namen][$mesec];
 
-                // Delež vrnjene energije v okoliški zrak
-                // todo: upoštevaj možnost, da črpalka ni v ogrevanem prostoru/coni
+                // Delež vrnjene energije v okoliški zrak, če je črpalka v ogrevanem prostoru (coni)
                 // enačba (150)
-                $this->vracljiveIzgubeAux[$namen][$mesec] = 0.25 * $this->potrebnaElektricnaEnergija[$namen][$mesec];
+                $this->vracljiveIzgubeAux[$namen][$mesec] = 0.25 * $this->potrebnaElektricnaEnergija[$namen][$mesec] *
+                    ($crpalkaVOgrevaniConi ? 1 : 0);
             }
         } else {
             // brez črpalke

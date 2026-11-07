@@ -159,6 +159,8 @@ class ShemeTest extends TestCase
         return [
             ['element ovoja brez id in idKonstrukcije', '[{' . sprintf($cona, '"naPodezelju"', '"izpostavljenaEnaFasada"') . ',"ovoj":{"transparentneKonstrukcije":[{"povrsina":2,"delezOkvirja":0.3}]}}]', true],
             ['element ovoja z idKonstrukcije', '[{' . sprintf($cona, '"naPodezelju"', '"izpostavljenaEnaFasada"') . $ovoj . '}]', true],
+            ['cona: dnevi uporabe', '[{' . sprintf($cona, '"naPodezelju"', '1') . ',"dniUporabe":250}]', true],
+            ['cona: dnevi uporabe izven obsega', '[{' . sprintf($cona, '"naPodezelju"', '1') . ',"dniUporabe":400}]', false],
             ['okno: delež okvirja', '[{' . sprintf($cona, '"naPodezelju"', '1') . self::okno('"delezOkvirja":0.3') . '}]', true],
             ['okno: delež okvirja kot izraz', '[{' . sprintf($cona, '"naPodezelju"', '1') . self::okno('"delezOkvirja":"1 - 1.0 * 1.4 / povrsina"') . '}]', true],
             ['okno: širina in višina stekla', '[{' . sprintf($cona, '"naPodezelju"', '1') . self::okno('"sirinaStekla":1,"visinaStekla":1.4') . '}]', true],
@@ -308,6 +310,8 @@ class ShemeTest extends TestCase
             ['radiatorji brez namestitve', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"R","vrsta":"radiatorji"}]}]', false],
             ['ploskovna ogrevala brez izolacije', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"P","vrsta":"ploskovnaOgrevala","sistem":"talno_mokri"}]}]', false],
             ['neveljavna regulacija temperature', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"K","vrsta":"konvektorji","regulacijaTemperature":"pametna"}]}]', false],
+            ['posredno ogrevan hranilnik z močjo črpalke', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"hranilniki":[{"id":"H","vrsta":"posrednoOgrevan","volumen":200,"mocCrpalke":50}]}]', true],
+            ['črpalka razvoda TSV izven ogrevane cone', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"razvodi":[{"id":"R","vrsta":"toplavoda","ceviHorizontaliVodi":{},"ceviDvizniVodi":{},"ceviPrikljucniVodi":{},"crpalka":{"vOgrevaniConi":false}}]}]', true],
             ['hranilnik brez volumna', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"hranilniki":[{"id":"H","vrsta":"posrednoOgrevan"}]}]', false],
         ];
     }

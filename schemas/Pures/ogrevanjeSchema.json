@@ -387,6 +387,11 @@
                     "title": "Regulacija obtočne črpalke",
                     "description": "Upošteva se pri razvodih ogrevanja. Privzeta vrednost je brez regulacije."
                 },
+                "vOgrevaniConi": {
+                    "type": "boolean",
+                    "title": "Črpalka je v ogrevanem prostoru (coni)",
+                    "description": "Upošteva se pri razvodu TSV \"toplavoda\": pri false se vračljive izgube pomožne energije črpalke ne upoštevajo. Privzeta vrednost je true."
+                },
                 "casDelovanja": {
                     "type": "number",
                     "minimum": 0,
@@ -532,6 +537,13 @@
                     "type": "boolean",
                     "title": "Hranilnik je znotraj ovoja stavbe (true/false)",
                     "description": "Privzeta vrednost je false."
+                },
+                "mocCrpalke": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "title": "Moč polnilne črpalke P<sub>p</sub> [W]",
+                    "description": "Podatek posredno ogrevanega hranilnika. Kadar ni podan, se izračuna iz volumna (enačba 152)."
                 },
                 "istiProstorKotGrelnik": {
                     "type": "boolean",

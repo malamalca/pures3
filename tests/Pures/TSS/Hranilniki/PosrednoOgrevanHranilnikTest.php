@@ -69,4 +69,22 @@ final class PosrednoOgrevanHranilnikTest extends TestCase
         $izgube3 = $hranilnik3->toplotneIzgube([], null, $cona, null, ['namen' => 'tsv']);
         $this->assertEqualsWithDelta((0.8 + 0.02 * pow(230, 0.77)) * 1.2 * 30 / 45 * 365, array_sum($izgube3['tsv']), 0.01);
     }
+
+    public function testPolnjenje(): void
+    {
+        $privzeto = new PosrednoOgrevanHranilnik('{"id": "TSV", "volumen": 250, "znotrajOvoja": true}');
+
+        // t = 100 · 1,1 / 10 = 11 h; P_p = 44 + 0,005 · 250^1,43 [W]
+        $polnjenje = $privzeto->polnjenje(100, 10);
+        $pricakovano = 0.001 * (44 + 0.005 * pow(250, 1.43)) * 11;
+        $this->assertEqualsWithDelta($pricakovano, $polnjenje['elektricnaEnergija'], 1e-9);
+        $this->assertEqualsWithDelta($pricakovano * 0.25, $polnjenje['vracljivaVOgrevniMedij'], 1e-9);
+        $this->assertEqualsWithDelta($pricakovano * 0.25, $polnjenje['vracljivaVZrak'], 1e-9);
+
+        // podatek proizvajalca ima prednost, hranilnik izven ovoja ne vrača v zrak
+        $podatek = new PosrednoOgrevanHranilnik('{"id": "TSV", "volumen": 250, "mocCrpalke": 60}');
+        $polnjenje = $podatek->polnjenje(100, 10);
+        $this->assertEqualsWithDelta(0.001 * 60 * 11, $polnjenje['elektricnaEnergija'], 1e-9);
+        $this->assertSame(0.0, $polnjenje['vracljivaVZrak']);
+    }
 }
