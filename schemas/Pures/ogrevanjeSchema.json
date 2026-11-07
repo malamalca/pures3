@@ -247,7 +247,7 @@
                 "sistemVira": {
                     "enum": ["povrsinskiKolektor", "globinskiSistem", "podtalnica"],
                     "title": "Sistem vira toplote",
-                    "description": "Podatek toplotne črpalke zemlja/voda. Pri površinskem kolektorju se temperatura vira spreminja po mesecih (1,5 + 0,15·θ<sub>e</sub>), pri globinskem sistemu in podtalnici je 10 °C. Privzeta vrednost je površinski kolektor."
+                    "description": "Podatek toplotne črpalke zemlja/voda. Pri površinskem kolektorju se temperatura vira spreminja po mesecih (1,5 + 0,15·θ<sub>e</sub>), pri globinskem sistemu in podtalnici je 10 °C. Privzeta vrednost je površinski kolektor. Pozor: nazivni COP zemlja/voda velja pri temperaturi vira 0 °C (B0/W35), pri toplotni črpalki voda/voda (<code>TC_vodavoda</code>) pa pri 10 °C. Za podtalnico je običajno primernejša <code>TC_vodavoda</code>; pri izbiri <code>podtalnica</code> mora biti vneseni COP podan pri 0 °C."
                 },
                 "elektricnaMocNaPrimarnemKrogu": {
                     "type": "number",
@@ -476,9 +476,9 @@
                     "description": "Obvezen podatek radiatorjev."
                 },
                 "sistem": {
-                    "enum": ["talno_mokri", "talno_suhi", "talno_suhiTankaObloga", "stensko", "stopno"],
+                    "enum": ["talno_mokri", "talno_suhi", "talno_suhiTankaObloga", "stensko", "stropno", "stopno"],
                     "title": "Sistem ploskovnih ogreval",
-                    "description": "Obvezen podatek ploskovnih ogreval."
+                    "description": "Obvezen podatek ploskovnih ogreval. Vrednost \"stopno\" je stara (napačna) oblika za \"stropno\" in je dovoljena zaradi združljivosti."
                 },
                 "izolacija": {
                     "enum": ["brez", "min", "100%"],

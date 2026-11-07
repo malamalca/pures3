@@ -47,4 +47,15 @@ class Konvektor extends KoncniPrenosnik
 
         return $sistem;
     }
+
+    /**
+     * Korekcijski faktor COP toplotne črpalke (ft,TČ) po tabeli za radiatorje in konvektorje
+     *
+     * @param float $faktorObremenitve Faktor obremenitve toplotne črpalke FC
+     * @return float
+     */
+    public function faktorCOPToplotneCrpalke(float $faktorObremenitve): float
+    {
+        return $this->faktorCOPZaOgrevala($faktorObremenitve);
+    }
 }

@@ -108,6 +108,24 @@ enum TipPlinskiKotel: string
     }
 
     /**
+     * Izkoristek pri 30 % za pripravo TSV (tabela 13)
+     * EN 15316-4-1:2008, tabela B.1 daje c1 in c3 po razredih skupaj. Za kondenzacijski kotel 1987–1994 (c1 = 91,
+     * kot pri izkoristku 100 % za TSV) je c3 = 97,5, ne 103 (razred "sodobni, od 1999"). Excel ima 97.
+     * Izračun TSV v Kotel::toplotneIzgubeTSV() izkoristka pri vmesni obremenitvi ne uporablja (Excel tudi ne).
+     *
+     * @param float $nazivnaMoc Nazivna moč kotla v kW
+     * @return float
+     */
+    public function izkoristekVmesneObremenitveTSV($nazivnaMoc)
+    {
+        if ($this == self::Kondenzacijski) {
+            return (97.5 + 1 * log10(min($nazivnaMoc, 400))) / 100;
+        }
+
+        return $this->izkoristekVmesneObremenitve($nazivnaMoc);
+    }
+
+    /**
      * povprečna temp. kotla pri testnih pogojih (100% obremenitvi) [°C] (Tabela 14)
      * iz tabele je 70 °C za vse tipe kotlov
      *

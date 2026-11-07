@@ -82,4 +82,16 @@ final class KotelRegresijaTest extends TestCase
         }
         $this->assertSame('Kondenzacijski kotel, sodobni (po 1999)', $sodobni->toString());
     }
+
+    public function testIzkoristekVmesneObremenitveKondenzacijskegaKotlaTSV(): void
+    {
+        // EN 15316-4-1:2008, tabela B.1: razred 1987–1994 (c1 = 91) ima c3 = 97,5; sodobni (c1 = 94) c3 = 103
+        $star = TipPlinskiKotel::Kondenzacijski;
+        $sodobni = TipPlinskiKotel::KondenzacijskiSodobni;
+
+        $this->assertEqualsWithDelta((97.5 + log10(100)) / 100, $star->izkoristekVmesneObremenitveTSV(100), 1e-9);
+        $this->assertEqualsWithDelta((103 + log10(100)) / 100, $sodobni->izkoristekVmesneObremenitveTSV(100), 1e-9);
+        // ogrevanje ostane nespremenjeno
+        $this->assertEqualsWithDelta((103 + log10(100)) / 100, $star->izkoristekVmesneObremenitve(100), 1e-9);
+    }
 }

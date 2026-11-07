@@ -17,6 +17,8 @@ use App\Lib\Calc;
  */
 class ToplotnaCrpalkaZemljaVoda extends Generator
 {
+    use KorekcijaCOPPrenosnikaTrait;
+
     // referenčni preskusni pogoj nazivnega COP (B0/W35): temperatura kondenzacije in vira [°C]
     public const TEMPERATURA_KONDENZACIJE_REF = 35;
     public const TEMPERATURA_VIRA_REF = 0;
@@ -153,23 +155,22 @@ class ToplotnaCrpalkaZemljaVoda extends Generator
 
         $temperaturaPonora = $sistem->{$namen}->rezim->temperaturaPonora();
 
-        // TODO: korektura odvisno od vrste prenosnikov
-        //  - radiatorji lookup glede na % ($FC_i_round+2) * 10
-        //  - ploskovna mokri = 0.985 ostali = 0.975
-        //  - za zrak ni korekcije = 1
-        if ($namen == 'tsv') {
-            $faktroCOPzaOgrevala = 1;
-        } else {
-            $faktroCOPzaOgrevala = 0.985;
-        }
-
         foreach (array_keys(Calc::MESECI) as $mesec) {
             $temperaturaVira = $this->temperaturaViraVMesecu($okolje->zunanjaT[$mesec]);
             $this->temperaturaVira[$mesec] = $temperaturaVira;
 
-            // korekcija nazivnega COP za temperaturo ponora in vira v mesecu
+            // faktor obremenitve TČ FC = t,ON / th; t,ON = Q / (Pn · relativna moč), th = obratovalne ure ogrevanja
+            $FC = 0;
+            if ($namen != 'tsv') {
+                $th = $sistem->steviloUrDelovanja($mesec, $cona, $okolje);
+                $relativnaMoc = $this->relativnaMoc($temperaturaVira, $temperaturaPonora);
+                $FC = $th > 0 ? $vneseneIzgube[$mesec] / ($this->nazivnaMoc * $relativnaMoc) / $th : 0;
+            }
+
+            // korekcija nazivnega COP za temperaturo ponora in vira v mesecu ter končni prenosnik
+            // (radiatorji po FC, ploskovna 0,985 / 0,975, pri TSV 1)
             $COP_t = $this->nazivniCOP * $this->faktorTemperature($temperaturaPonora, $temperaturaVira) *
-                $faktorRezima * $faktroCOPzaOgrevala;
+                $faktorRezima * $this->faktorCOPPrenosnika($sistem, $namen, $FC);
 
             $E_tc = $vneseneIzgube[$mesec] / $COP_t;
 

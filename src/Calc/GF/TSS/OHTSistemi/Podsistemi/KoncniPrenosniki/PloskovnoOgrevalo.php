@@ -34,7 +34,7 @@ class PloskovnoOgrevalo extends KoncniPrenosnik
     {
         parent::__construct($config);
 
-        $this->sistemOgreval = VrstaSistemaPloskovnihOgreval::from($config->sistem);
+        $this->sistemOgreval = VrstaSistemaPloskovnihOgreval::izVhoda($config->sistem);
         $this->izolacija = VrstaIzolacijePloskovnihOgreval::from($config->izolacija);
 
         $this->hidravlicnoUravnotezenje =
@@ -62,5 +62,18 @@ class PloskovnoOgrevalo extends KoncniPrenosnik
         $sistem->hidravlicnoUravnotezenje = $this->hidravlicnoUravnotezenje->toString();
 
         return $sistem;
+    }
+
+    /**
+     * Korekcijski faktor COP toplotne črpalke (ft,TČ): talno mokro ogrevanje 0,985, drugo ploskovno 0,975
+     *
+     * Excel pri stropnem ogrevanju vrne napako (CHOOSE pokriva samo štiri možnosti); uporabljena je vrednost 0,975.
+     *
+     * @param float $faktorObremenitve Faktor obremenitve toplotne črpalke FC
+     * @return float
+     */
+    public function faktorCOPToplotneCrpalke(float $faktorObremenitve): float
+    {
+        return $this->sistemOgreval === VrstaSistemaPloskovnihOgreval::TalnoOgrevanjeMokriSistem ? 0.985 : 0.975;
     }
 }

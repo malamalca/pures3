@@ -8,14 +8,33 @@ use App\Lib\Calc;
 class ToplovodniOHTSistem extends OHTSistem
 {
     /**
-     * @inheritDoc
+     * Standardna moč sistema ogrevanja: manjša od projektne moči in nazivne moči generatorjev ogrevanja
+     * (Excel, list H, `BE210 = MIN(E9; projektna moč)`). Kadar nazivna moč kakšnega generatorja ni podana,
+     * velja projektna moč.
+     *
+     * @param \stdClass $cona Podatki cone
+     * @param \stdClass $okolje Podatki okolja
+     * @return float
      */
     public function standardnaMoc($cona, $okolje): float
     {
         $standardnaMoc = ($cona->specTransmisijskeIzgube + $cona->specVentilacijskeIzgube) *
             ($cona->notranjaTOgrevanje - $okolje->projektnaZunanjaT) / 1000;
 
-        return $standardnaMoc;
+        if (!isset($this->ogrevanje)) {
+            return $standardnaMoc;
+        }
+
+        $nazivnaMoc = 0.0;
+        foreach ($this->ogrevanje->generatorji as $generatorId) {
+            $generator = array_first_callback($this->generatorji, fn($g) => $g->id == $generatorId);
+            if (!$generator || empty($generator->nazivnaMoc)) {
+                return $standardnaMoc;
+            }
+            $nazivnaMoc += $generator->nazivnaMoc;
+        }
+
+        return $nazivnaMoc > 0 ? min($standardnaMoc, $nazivnaMoc) : $standardnaMoc;
     }
 
     /**

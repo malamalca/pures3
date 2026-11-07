@@ -9,6 +9,8 @@ use App\Lib\Calc;
 
 class ToplotnaCrpalkaVodaVoda extends Generator
 {
+    use KorekcijaCOPPrenosnikaTrait;
+
     // referenčni preskusni pogoj nazivnega COP (W10/W35): temperatura kondenzacije in vira [°C]
     public const TEMPERATURA_KONDENZACIJE_REF = 35;
     public const TEMPERATURA_VIRA_REF = 10;
@@ -75,20 +77,19 @@ class ToplotnaCrpalkaVodaVoda extends Generator
         // korekcija nazivnega COP za temperaturo ponora in vira (EN 15316-4-2, Annex C)
         $temperaturaPonora = $sistem->{$namen}->rezim->temperaturaPonora();
         $dejanskiCOP = $this->nazivniCOP * $this->faktorTemperature($temperaturaPonora) * $faktorRezima;
-
-        // TODO: korektura odvisno od vrste prenosnikov
-        //  - radiatorji lookup glede na % ($FC_i_round+2) * 10
-        //  - ploskovna mokri = 0.985 ostali = 0.975
-        //  - za zrak ni korekcije = 1
-        if ($namen == 'tsv') {
-            $faktroCOPzaOgrevala = 1;
-        } else {
-            $faktroCOPzaOgrevala = 0.985;
-        }
-
-        $COP_t = $dejanskiCOP * $faktroCOPzaOgrevala;
+        $relativnaMoc = self::RELATIVNA_MOC[(int)$this->temperaturaVira][$temperaturaPonora];
 
         foreach (array_keys(Calc::MESECI) as $mesec) {
+            // faktor obremenitve TČ FC = t,ON / th; t,ON = Q / (Pn · relativna moč), th = obratovalne ure ogrevanja
+            $FC = 0;
+            if ($namen != 'tsv') {
+                $th = $sistem->steviloUrDelovanja($mesec, $cona, $okolje);
+                $FC = $th > 0 ? $vneseneIzgube[$mesec] / ($this->nazivnaMoc * $relativnaMoc) / $th : 0;
+            }
+
+            // korekcija COP glede na končni prenosnik (radiatorji po FC, ploskovna 0,985 / 0,975), pri TSV 1
+            $COP_t = $dejanskiCOP * $this->faktorCOPPrenosnika($sistem, $namen, $FC);
+
             $E_tc[$mesec] = $vneseneIzgube[$mesec] / $COP_t;
 
             $this->toplotneIzgube[$namen][$mesec] = ($this->toplotneIzgube[$namen][$mesec] ?? 0) + 0;

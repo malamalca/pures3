@@ -13,6 +13,10 @@ class Radiator extends KoncniPrenosnik
     public const DELTAT_REZIM = [0.4, 0.5, 0.7, 0.7];
     public const DELTAT_NAMESTITEV = [1.3, 0.3, 1.7, 1.2];
 
+    // Δθstr,1 pri ogrevalnem sistemu v coni z mehanskim prezračevanjem (FprEN 15316-2:2016, tabela B.2): 0,2 K
+    public const DELTAT_PREZRACEVANJE = 0.2;
+    public const MEHANSKO_PREZRACEVANJE = ['mehansko', 'rekuperacija'];
+
     public float $deltaT_emb = 0.0;
     public float $deltaT_sol = 0.0;
     public float $deltaT_im = 0.0;
@@ -56,9 +60,12 @@ class Radiator extends KoncniPrenosnik
         /** @var \App\Calc\GF\TSS\OHTSistemi\Izbire\VrstaRezima $rezim */
         $rezim = $sistem->ogrevanje->rezim;
 
+        // Δθstr,1: po režimu; v coni z mehanskim prezračevanjem 0,2 K (Excel: list H, E22 = Da)
+        $deltaT_str1 = in_array($cona->prezracevanje->vrsta ?? null, self::MEHANSKO_PREZRACEVANJE, true) ?
+            self::DELTAT_PREZRACEVANJE : self::DELTAT_REZIM[$rezim->getOrdinal()];
+
         // Δθstr - deltaTemp Str (polje Q208)
-        $this->deltaT_str = (self::DELTAT_NAMESTITEV[$this->namestitev->getOrdinal()] +
-            self::DELTAT_REZIM[$rezim->getOrdinal()]) / 2;
+        $this->deltaT_str = (self::DELTAT_NAMESTITEV[$this->namestitev->getOrdinal()] + $deltaT_str1) / 2;
 
         return parent::toplotneIzgube($vneseneIzgube, $sistem, $cona, $okolje, $params);
     }
@@ -75,5 +82,16 @@ class Radiator extends KoncniPrenosnik
         $sistem->namestitev = $this->namestitev->toString();
 
         return $sistem;
+    }
+
+    /**
+     * Korekcijski faktor COP toplotne črpalke (ft,TČ) po tabeli za radiatorje in konvektorje
+     *
+     * @param float $faktorObremenitve Faktor obremenitve toplotne črpalke FC
+     * @return float
+     */
+    public function faktorCOPToplotneCrpalke(float $faktorObremenitve): float
+    {
+        return $this->faktorCOPZaOgrevala($faktorObremenitve);
     }
 }

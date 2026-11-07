@@ -9,6 +9,12 @@ use App\Lib\Calc;
 
 abstract class KoncniPrenosnik extends TSSInterface
 {
+    /**
+     * Korekcijski faktor COP toplotne črpalke za radiatorje in konvektorje po faktorju obremenitve FC
+     * (zaokrožen na desetinke: 0, 0,1 … 1,0). Excel, list H, `AO401:AZ401`.
+     */
+    public const FAKTOR_TC_RADIATORJI = [0.801, 0.801, 0.801, 0.801, 0.801, 0.801, 0.848, 0.891, 0.922, 0.955, 0.955];
+
     public string $vrsta = 'Končni prenosnik';
     public string $namen = 'ogrevanje';
 
@@ -121,6 +127,32 @@ abstract class KoncniPrenosnik extends TSSInterface
         ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
         // VREDNOSTI deltaT glede na podizbire
         $this->deltaT_ctr = $this->regulacijaTemperature->deltaTCtr($this);
+    }
+
+    /**
+     * Korekcijski faktor COP toplotne črpalke glede na vrsto končnega prenosnika (ft,TČ)
+     *
+     * Privzeta vrednost 0,985; radiatorji, konvektorji in ploskovna ogrevala jo preglasijo.
+     *
+     * @param float $faktorObremenitve Faktor obremenitve toplotne črpalke FC (del polne moči, 0 do 1)
+     * @return float
+     */
+    public function faktorCOPToplotneCrpalke(float $faktorObremenitve): float
+    {
+        return 0.985;
+    }
+
+    /**
+     * ft,TČ za radiatorje in konvektorje: tabela po FC, zaokroženem na desetinke in omejenem na 1,0
+     *
+     * @param float $faktorObremenitve Faktor obremenitve toplotne črpalke FC
+     * @return float
+     */
+    protected function faktorCOPZaOgrevala(float $faktorObremenitve): float
+    {
+        $indeks = (int)min(10, round($faktorObremenitve * 10));
+
+        return self::FAKTOR_TC_RADIATORJI[max(0, $indeks)];
     }
 
     /**

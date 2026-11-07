@@ -9,6 +9,8 @@ use App\Lib\Calc;
 
 class ToplotnaCrpalkaZrakVoda extends Generator
 {
+    use KorekcijaCOPPrenosnikaTrait;
+
     public const REZIMI = ['w-7', 'w2', 'w7', 'w10', 'w20'];
     public const REZIMI_TEMPERATURE = [-7, 2, 7, 10, 20];
 
@@ -41,11 +43,6 @@ class ToplotnaCrpalkaZrakVoda extends Generator
         35 => [0.72, 0.88, 1.04, 1.12, 1.25],
         40 => [0.71, 0.87, 1.03, 1.11, 1.25],
         55 => [0.67, 0.83, 0.99, 1.07, 1.27],
-    ];
-
-    public const FAKTOR_RADIATORJEV = [
-        0 => 0.801, 10 => 0.801, 20 => 0.801, 30 => 0.801, 40 => 0.801, 50 => 0.801,
-        60 => 0.848, 70 => 0.891, 80 => 0.922, 90 => 0.955, 100 => 0.955,
     ];
 
     public string $podnebje = 'alpsko';
@@ -142,19 +139,11 @@ class ToplotnaCrpalkaZrakVoda extends Generator
                 // število ur delovanja TČ
                 $t_ON_TC = $potrebnaEnergija[$mesec][$rezim] / $dejanskaMoc[$rezim];
 
-                // to vse rabimo za korekcijo copa
-                //$FC_i = ($trajanjeUr == 0) ? 0 : $potrebnaEnergija[$mesec][$rezim] / ($dejanskaMoc[$rezim] * $trajanjeUr);
-                //$FC_i_round = $FC_i > 10 ? 10 : round($FC_i * 10, 0);
+                // faktor obremenitve TČ v režimu FC,i = Q,i / (Q,TČ,dej,i · t,i)
+                $FC_i = $trajanjeUr == 0 ? 0 : $t_ON_TC / $trajanjeUr;
 
-                // TODO: korektura odvisno od vrste prenosnikov
-                //  - radiatorji lookup glede na % ($FC_i_round+2) * 10
-                //  - ploskovna mokri = 0.985 ostali = 0.975
-                //  - za zrak ni korekcije = 1
-                if ($namen == 'tsv') {
-                    $faktroCOPzaOgrevala = 1;
-                } else {
-                    $faktroCOPzaOgrevala = 0.985;
-                }
+                // korekcija COP glede na končni prenosnik (radiatorji po FC, ploskovna 0,985 / 0,975), pri TSV 1
+                $faktroCOPzaOgrevala = $this->faktorCOPPrenosnika($sistem, $namen, $FC_i);
 
                 $COP_t = $cop[$rezim] * $faktroCOPzaOgrevala;
 

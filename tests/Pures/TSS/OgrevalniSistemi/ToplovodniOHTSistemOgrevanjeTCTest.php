@@ -321,4 +321,246 @@ final class ToplovodniOHTSistemOgrevanjeTCTest extends TestCase
             );
         }
     }
+
+    /**
+     * Korekcija COP po vrsti prenosnika (radiatorji, režim 55/45, podmerjena TČ voda/voda 2,5 kW), da faktor
+     * obremenitve preide več razredov tabele. Razmerje E_TČ / Q je iz orodja Excel (list H, vrstica 76 / vrstica 227);
+     * razmerje ni odvisno od toplote, ki jo dobi generator, zato se ujema tudi ob razlikah v izgubah prenosnikov.
+     *
+     * @return void
+     */
+    public function testTCVodaVodaRadiatorjiKorekcijaCOP(): void
+    {
+        $coneIn = json_decode(file_get_contents(PROJECTS . 'Pures' . DS . 'TestniProjekt' . DS . 'izracuni' . DS . 'cone.json'));
+
+        $okolje = new \stdClass();
+        $okolje->projektnaZunanjaT = -13;
+        $okolje->zunanjaT = [-1, 1, 5, 9, 14, 17, 19, 19, 15, 10, 4, 0];
+
+        $config = <<<EOT
+        {
+            "id": "TC",
+            "idCone": "Cona1",
+            "vrsta": "toplovodni",
+            "energent": "elektrika",
+            "ogrevanje": {
+                "rezim": "55/45",
+                "generatorji": ["TC"],
+                "razvodi": ["Ogrevanje"],
+                "prenosniki": ["Radiatorji"]
+            },
+            "generatorji": [
+                {
+                    "id": "TC",
+                    "vrsta": "TC_vodavoda",
+                    "nazivnaMoc": 2.5,
+                    "nazivniCOP": 3
+                }
+            ],
+            "razvodi": [
+                {
+                    "vrsta": "dvocevni",
+                    "id": "Ogrevanje",
+                    "idPrenosnika": "Radiatorji",
+                    "crpalka": {},
+                    "ceviHorizontaliVodi": {"delezVOgrevaniConi": 0.8},
+                    "ceviDvizniVodi": {"delezVOgrevaniConi": 0.8},
+                    "ceviPrikljucniVodi": {}
+                }
+            ],
+            "prenosniki": [
+                {
+                    "id": "Radiatorji",
+                    "vrsta": "radiatorji",
+                    "namestitev": "zunanjeStene",
+                    "hidravlicnoUravnotezenje": "staticnoDviznihVodov",
+                    "regulacijaTemperature": "referencniProstor",
+                    "mocRegulatorja": 1,
+                    "steviloRegulatorjev": 1
+                }
+            ]
+        }
+        EOT;
+
+        $sistem = new ToplovodniOHTSistem($config);
+        $sistem->analiza($coneIn[0], $okolje);
+
+        $generator = $sistem->generatorji[0];
+        $razmerja = [];
+        foreach ($generator->E_tc['ogrevanje'] as $mesec => $energija) {
+            $toplota = $generator->vneseneIzgube['ogrevanje'][$mesec];
+            if ($toplota > 0) {
+                $razmerja[] = round($energija / $toplota, 4);
+            }
+        }
+
+        // januar, december: FC 0,75 → ft 0,922; februar: 0,848; ostali meseci: 0,801
+        $this->assertEquals([0.5814, 0.6322, 0.6693, 0.6693, 0.6693, 0.6693, 0.6693, 0.6693, 0.5814], $razmerja);
+    }
+
+    /**
+     * Standardna moč je manjša od projektne moči in nazivne moči generatorja (Excel, list H, `BE210`)
+     *
+     * @return void
+     */
+    public function testStandardnaMocPodmerjeniGenerator(): void
+    {
+        $cona = new \stdClass();
+        $cona->specTransmisijskeIzgube = 143.877;
+        $cona->specVentilacijskeIzgube = 8.184;
+        $cona->notranjaTOgrevanje = 20;
+        $okolje = new \stdClass();
+        $okolje->projektnaZunanjaT = -13;
+
+        // projektna moč: (143,877 + 8,184) · 33 / 1000 = 5,018 kW
+        $projektnaMoc = (143.877 + 8.184) * 33 / 1000;
+
+        $sistem = fn(?float $moc) => new ToplovodniOHTSistem(json_encode([
+            'id' => 'S',
+            'idCone' => 'Cona1',
+            'vrsta' => 'toplovodni',
+            'energent' => 'elektrika',
+            'ogrevanje' => ['rezim' => '40/30', 'generatorji' => ['TC']],
+            'generatorji' => [['id' => 'TC', 'vrsta' => 'TC_vodavoda', 'nazivniCOP' => 3] + ($moc ? ['nazivnaMoc' => $moc] : [])],
+        ]));
+
+        $this->assertEqualsWithDelta(2.5, $sistem(2.5)->standardnaMoc($cona, $okolje), 1e-9);
+        $this->assertEqualsWithDelta($projektnaMoc, $sistem(6)->standardnaMoc($cona, $okolje), 1e-9);
+        // brez podane moči generatorja velja projektna moč
+        $this->assertEqualsWithDelta($projektnaMoc, $sistem(null)->standardnaMoc($cona, $okolje), 1e-9);
+    }
+
+    /**
+     * Podmerjena TČ zemlja/voda (2,5 kW) z radiatorji 55/45: faktor obremenitve preide več razredov ft, obratovalne ure
+     * se računajo z nazivno močjo generatorja. Razmerje E_TČ / Q je iz orodja Excel (list H, vrstica 76 / vrstica 227).
+     *
+     * @return void
+     */
+    public function testTCZemljaVodaRadiatorjiPodmerjena(): void
+    {
+        $coneIn = json_decode(file_get_contents(PROJECTS . 'Pures' . DS . 'TestniProjekt' . DS . 'izracuni' . DS . 'cone.json'));
+
+        $okolje = new \stdClass();
+        $okolje->projektnaZunanjaT = -13;
+        $okolje->zunanjaT = [-1, 1, 5, 9, 14, 17, 19, 19, 15, 10, 4, 0];
+
+        $config = json_encode([
+            'id' => 'TC',
+            'idCone' => 'Cona1',
+            'vrsta' => 'toplovodni',
+            'energent' => 'elektrika',
+            'ogrevanje' => ['rezim' => '55/45', 'generatorji' => ['TC'], 'razvodi' => ['Ogrevanje'], 'prenosniki' => ['Radiatorji']],
+            'generatorji' => [[
+                'id' => 'TC', 'vrsta' => 'TC_zemljavoda', 'sistemVira' => 'povrsinskiKolektor', 'nazivnaMoc' => 2.5, 'nazivniCOP' => 3,
+            ]],
+            'razvodi' => [[
+                'vrsta' => 'dvocevni', 'id' => 'Ogrevanje', 'idPrenosnika' => 'Radiatorji', 'crpalka' => new \stdClass(),
+                'ceviHorizontaliVodi' => ['delezVOgrevaniConi' => 0.8], 'ceviDvizniVodi' => ['delezVOgrevaniConi' => 0.8],
+                'ceviPrikljucniVodi' => new \stdClass(),
+            ]],
+            'prenosniki' => [[
+                'id' => 'Radiatorji', 'vrsta' => 'radiatorji', 'namestitev' => 'zunanjeStene',
+                'hidravlicnoUravnotezenje' => 'staticnoDviznihVodov', 'regulacijaTemperature' => 'referencniProstor',
+                'mocRegulatorja' => 1, 'steviloRegulatorjev' => 1,
+            ]],
+        ]);
+
+        $sistem = new ToplovodniOHTSistem($config);
+        $sistem->analiza($coneIn[0], $okolje);
+
+        $generator = $sistem->generatorji[0];
+        $razmerja = [];
+        foreach ($generator->E_tc['ogrevanje'] as $mesec => $energija) {
+            $toplota = $generator->vneseneIzgube['ogrevanje'][$mesec];
+            if ($toplota > 0) {
+                $razmerja[] = round($energija / $toplota, 4);
+            }
+        }
+
+        $this->assertEquals([0.4951, 0.5353, 0.5604, 0.554, 0.546, 0.5445, 0.5524, 0.562, 0.5109], $razmerja);
+    }
+
+    /**
+     * TČ zemlja/voda za TSV (posredno ogrevan hranilnik 250 l, razvod s cirkulacijo 24 h). Razmerje E_TČ / Q je iz
+     * orodja Excel (list W, vrstica 96 / vrstica 84; površinski kolektor in globinski sistem, 6 kW, COP 3, 55/45).
+     * Razmerje ne zavisi od izgub razvoda in hranilnika, zato se ujema tudi ob razlikah v teh izgubah (PHP: −0,3 %).
+     *
+     * @return void
+     */
+    public function testTCZemljaVodaTSV(): void
+    {
+        $coneIn = json_decode(file_get_contents(PROJECTS . 'Pures' . DS . 'TestniProjekt' . DS . 'izracuni' . DS . 'cone.json'));
+
+        $okolje = new \stdClass();
+        $okolje->projektnaZunanjaT = -13;
+        $okolje->zunanjaT = [-1, 1, 5, 9, 14, 17, 19, 19, 15, 10, 4, 0];
+
+        $pricakovano = [
+            'povrsinskiKolektor' => [
+                0.4798, 0.4771, 0.4718, 0.4664, 0.4597, 0.4557, 0.4530, 0.4530, 0.4583, 0.4651, 0.4731, 0.4785,
+            ],
+            'globinskiSistem' => array_fill(0, 12, 0.4025),
+        ];
+
+        foreach ($pricakovano as $sistemVira => $razmerje) {
+            $config = <<<EOT
+            {
+                "id": "TC",
+                "idCone": "Cona1",
+                "vrsta": "toplovodni",
+                "energent": "elektrika",
+                "tsv": {
+                    "steviloIteracij": 1,
+                    "rezim": "55/45",
+                    "generatorji": ["TC"],
+                    "razvodi": ["TSV"],
+                    "hranilniki": ["TSV"]
+                },
+                "generatorji": [
+                    {
+                        "id": "TC",
+                        "vrsta": "TC_zemljavoda",
+                        "sistemVira": "$sistemVira",
+                        "nazivnaMoc": 6,
+                        "nazivniCOP": 3,
+                        "elektricnaMocNaPrimarnemKrogu": 6,
+                        "elektricnaMocNaSekundarnemKrogu": 6
+                    }
+                ],
+                "razvodi": [
+                    {
+                        "vrsta": "toplavoda",
+                        "id": "TSV",
+                        "crpalka": {"casDelovanja": 24},
+                        "ceviHorizontaliVodi": {},
+                        "ceviDvizniVodi": {},
+                        "ceviPrikljucniVodi": {}
+                    }
+                ],
+                "hranilniki": [
+                    {
+                        "id": "TSV",
+                        "vrsta": "posrednoOgrevan",
+                        "volumen": 250,
+                        "istiProstorKotGrelnik": true,
+                        "znotrajOvoja": true
+                    }
+                ]
+            }
+            EOT;
+
+            $sistem = new ToplovodniOHTSistem($config);
+            $sistem->analiza($coneIn[0], $okolje);
+
+            $generator = $sistem->generatorji[0];
+            foreach ($generator->E_tc['tsv'] as $mesec => $energija) {
+                $this->assertEqualsWithDelta(
+                    $razmerje[$mesec],
+                    $energija / $generator->vneseneIzgube['tsv'][$mesec],
+                    0.0002,
+                    "$sistemVira, mesec $mesec"
+                );
+            }
+        }
+    }
 }
