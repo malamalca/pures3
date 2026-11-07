@@ -116,7 +116,8 @@ class Kotel extends Generator
      */
     private function toplotneIzgubeTSV($vneseneIzgube, $sistem, $cona, $okolje, $params = [])
     {
-        // pri pripravi TSV se uporabi izkoristek iz tabele 13 (kondenzacijski kotel: 91 + log Pn),
+        // pri pripravi TSV se uporabi izkoristek iz tabele 13 (kondenzacijski kotel: 91 + log Pn,
+        // sodobni kondenzacijski kotel od 1999: 94 + log Pn),
         // razen če ga je uporabnik podal sam
         $izk100 = $this->izkoristekPolneObremenitve;
         if (

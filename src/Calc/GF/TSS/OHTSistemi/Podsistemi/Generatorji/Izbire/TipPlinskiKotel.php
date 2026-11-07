@@ -13,6 +13,8 @@ enum TipPlinskiKotel: string
     case NizkotemperaturniSpecialniAtmosferski = 'nizkotemperaturniSpecialniAtmosferski';
     case NizkotemperaturniVentilatorski = 'nizkotemperaturniVentilatorski';
     case Kondenzacijski = 'kondenzacijski';
+    // sodobni kondenzacijski kotel (od 1999): EN 15316-4-1:2008, tabela B.1; pri TSV (94 + ...) namesto (91 + ...)
+    case KondenzacijskiSodobni = 'kondenzacijskiSodobni';
 
     /**
      * Friendly name
@@ -28,6 +30,7 @@ enum TipPlinskiKotel: string
             'Nizkotemperaturni specialni kotel z atmosferskim gorilnikom',
             'Nizkotemperaturni kotel z ventilatorskim gorilnikom',
             'Kondenzacijski kotel',
+            'Kondenzacijski kotel, sodobni (po 1999)',
         ];
 
         return $lookup[$this->getOrdinal()];
@@ -41,7 +44,7 @@ enum TipPlinskiKotel: string
      */
     public function temperaturnaOmejitev()
     {
-        $t = [45, 45, 45, 35, 35, 20];
+        $t = [45, 45, 45, 35, 35, 20, 20];
 
         return $t[$this->getOrdinal()];
     }
@@ -78,16 +81,19 @@ enum TipPlinskiKotel: string
             self::NizkotemperaturniSpecialniAtmosferski,
             self::NizkotemperaturniVentilatorski => (87.5 + 1.5 * log10($nazivnaMoc)) / 100,
 
-            // excel pri ogrevanju uporablja (94 + ...), pri TSV pa (91 + ...); teh vrednosti ni v EN 15316-4-1
-            // niti v TSG-1-004,
-            // glej izkoristekPolneObremenitveTSV()
-            self::Kondenzacijski => (94 + 1 * log10($nazivnaMoc)) / 100,
+            // (94 + log Pn): EN 15316-4-1:2008, tabela B.1, kondenzacijski kotel "izboljšan, od 1999" (c1 = 94, c2 = 1);
+            // TSG-1-004 za referenčno stavbo zahteva 105 % (spodnja kurilnost): (94 + log Pn) · 1,11 ≈ 105 %.
+            // Pri TSV excel uporablja starejši razred (91 + ...), glej izkoristekPolneObremenitveTSV()
+            self::Kondenzacijski,
+            self::KondenzacijskiSodobni => (94 + 1 * log10($nazivnaMoc)) / 100,
         };
     }
 
     /**
      * Izkoristek pri 100 % za pripravo TSV (tabela 13)
-     * Pri ogrevanju excel za kondenzacijski kotel uporablja (94 + ...), pri TSV pa vrednost iz tabele (91 + ...).
+     * Pri ogrevanju excel za kondenzacijski kotel uporablja (94 + ...), pri TSV pa (91 + ...). To je razred
+     * kondenzacijskih kotlov 1987–1994 iz EN 15316-4-1:2008, tabela B.1; excel (list W) ima poleg njega še
+     * "sodobni (po 1999)" z (94 + ...), PHP te izbire nima.
      *
      * @param float $nazivnaMoc Nazivna moč kotla v kW
      * @return float
@@ -122,7 +128,7 @@ enum TipPlinskiKotel: string
     {
         // 0.002 (0,20 %/K) velja za plinski kondenzacijski kotel (EN 15316-4-1:2008, tabela B.3);
         // kotli na tekoče gorivo so v TipElko
-        $f = [0, 0, 0, 0.0004, 0.0004, 0.002];
+        $f = [0, 0, 0, 0.0004, 0.0004, 0.002, 0.002];
 
         return $f[$this->getOrdinal()];
     }
@@ -148,8 +154,10 @@ enum TipPlinskiKotel: string
             self::NizkotemperaturniSpecialniAtmosferski,
             self::NizkotemperaturniVentilatorski => (87.5 + 1.5 * log10($nazivnaMoc)) / 100,
 
-            // (97 + ...) pri TSV, excel pa (103 + ...); vrednosti ni v EN 15316-4-1 niti v TSG-1-004
-            self::Kondenzacijski => (103 + 1 * log10($nazivnaMoc)) / 100,
+            // (103 + log Pn): EN 15316-4-1:2008, tabela B.1, kondenzacijski kotel "izboljšan, od 1999" (c3 = 103, c4 = 1);
+            // pri TSV excel uporablja starejši razred (97 + ...); tabela B.1 ima za 1987–1994 vrednost 97,5
+            self::Kondenzacijski,
+            self::KondenzacijskiSodobni => (103 + 1 * log10($nazivnaMoc)) / 100,
         };
     }
 
@@ -161,7 +169,7 @@ enum TipPlinskiKotel: string
      */
     public function temperaturaKotlaVmesneObremenitve()
     {
-        $t = [50, 50, 50, 40, 40, 35];
+        $t = [50, 50, 50, 40, 40, 35, 35];
 
         return $t[$this->getOrdinal()];
     }
@@ -174,9 +182,11 @@ enum TipPlinskiKotel: string
      */
     public function korekcijskiFaktorIzkoristkaVmesneObremenitve()
     {
+        // Excel (list H, AL254) pri vmesni obremenitvi (30 %) uporablja 0,0004 (standardni in nizkotemperaturni kotli),
+        // ne 0,0005, in PHP je z njim enak. Odstopanje je samo od EN 15316-4-1:2008, tabela B.4 (0,05 %/K).
         // 0.002 (0,20 %/K) velja za plinski kondenzacijski kotel (EN 15316-4-1:2008, tabela B.4);
         // kotli na tekoče gorivo so v TipElko
-        $f = [0.0004, 0.0004, 0.0004, 0.0004, 0.0004, 0.002];
+        $f = [0.0004, 0.0004, 0.0004, 0.0004, 0.0004, 0.002, 0.002];
 
         return $f[$this->getOrdinal()];
     }
@@ -197,7 +207,8 @@ enum TipPlinskiKotel: string
 
             self::NizkotemperaturniSpecialniAtmosferski,
             self::NizkotemperaturniVentilatorski,
-            self::Kondenzacijski => $nazivnaMoc * (17.5 - 5.5 * log10($nazivnaMoc)) / 1000,
+            self::Kondenzacijski,
+            self::KondenzacijskiSodobni => $nazivnaMoc * (17.5 - 5.5 * log10($nazivnaMoc)) / 1000,
         };
     }
 
@@ -218,7 +229,8 @@ enum TipPlinskiKotel: string
             self::NizkotemperaturniSpecialniAtmosferski => 4.5 * pow($nazivnaMoc, -0.4) / 100,
             self::NizkotemperaturniVentilatorski => 4.25 * pow($nazivnaMoc, -0.4) / 100,
 
-            self::Kondenzacijski => 0.022,
+            self::Kondenzacijski,
+            self::KondenzacijskiSodobni => 0.022,
         };
     }
 
@@ -234,7 +246,8 @@ enum TipPlinskiKotel: string
             self::StandardniVentilatorski,
             self::StandardniAtmosferskiNad250kW,
             self::NizkotemperaturniVentilatorski,
-            self::Kondenzacijski => 0.75,
+            self::Kondenzacijski,
+            self::KondenzacijskiSodobni => 0.75,
 
             self::StandardniAtmosferski,
             self::NizkotemperaturniSpecialniAtmosferski => 0.5,
@@ -261,7 +274,8 @@ enum TipPlinskiKotel: string
 
             self::StandardniVentilatorski,
             self::NizkotemperaturniVentilatorski,
-            self::Kondenzacijski => ($lokacija == VrstaLokacijeNamestitve::OgrevanProstor ? 0.1 : 0.7),
+            self::Kondenzacijski,
+            self::KondenzacijskiSodobni => ($lokacija == VrstaLokacijeNamestitve::OgrevanProstor ? 0.1 : 0.7),
         };
     }
 
@@ -279,7 +293,8 @@ enum TipPlinskiKotel: string
                 return match ($this) {
                     self::NizkotemperaturniSpecialniAtmosferski => (0.148 * $nazivnaMoc + 40) / 1000,
                     self::NizkotemperaturniVentilatorski => 0.045 * pow($nazivnaMoc, 0.48),
-                    self::Kondenzacijski => 0.045 * pow($nazivnaMoc, 0.48),
+                    self::Kondenzacijski,
+                    self::KondenzacijskiSodobni => 0.045 * pow($nazivnaMoc, 0.48),
 
                     self::StandardniVentilatorski => 0.045 * pow($nazivnaMoc, 0.48),
 
@@ -290,7 +305,8 @@ enum TipPlinskiKotel: string
                 return match ($this) {
                     self::NizkotemperaturniSpecialniAtmosferski => (0.148 * $nazivnaMoc + 40) / 1000,
                     self::NizkotemperaturniVentilatorski => 0.015 * pow($nazivnaMoc, 0.48),
-                    self::Kondenzacijski => 0.015 * pow($nazivnaMoc, 0.48),
+                    self::Kondenzacijski,
+                    self::KondenzacijskiSodobni => 0.015 * pow($nazivnaMoc, 0.48),
 
                     self::StandardniVentilatorski => 0.015 * pow($nazivnaMoc, 0.48),
 
@@ -301,7 +317,8 @@ enum TipPlinskiKotel: string
                 return match ($this) {
                     self::StandardniVentilatorski,
                     self::NizkotemperaturniVentilatorski,
-                    self::Kondenzacijski => 0.0,
+                    self::Kondenzacijski,
+                    self::KondenzacijskiSodobni => 0.0,
 
                     self::StandardniAtmosferski,
                     self::NizkotemperaturniSpecialniAtmosferski => 0.015,

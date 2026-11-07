@@ -135,7 +135,7 @@
                 {
                     "properties": {
                         "vrsta": {"enum": ["plinskiKotel"]},
-                        "tip": {"enum": ["standardniVentilatorski", "standardniAtmosferski", "standardniAtmosferskiNad250kW", "nizkotemperaturniSpecialniAtmosferski", "nizkotemperaturniVentilatorski", "kondenzacijski"]},
+                        "tip": {"enum": ["standardniVentilatorski", "standardniAtmosferski", "standardniAtmosferskiNad250kW", "nizkotemperaturniSpecialniAtmosferski", "nizkotemperaturniVentilatorski", "kondenzacijski", "kondenzacijskiSodobni"]},
                         "regulacija": {"enum": ["konstantnaTemperatura", "spremenljivaTemperatura"]}
                     },
                     "required": ["vrsta", "tip", "regulacija"]
@@ -195,7 +195,7 @@
                 "tip": {
                     "type": "string",
                     "title": "Tip generatorja",
-                    "description": "Dovoljene vrednosti so odvisne od vrste generatorja. Plinski kotel: standardniVentilatorski, standardniAtmosferski, standardniAtmosferskiNad250kW, nizkotemperaturniSpecialniAtmosferski, nizkotemperaturniVentilatorski, kondenzacijski. Kotel na biomaso in ELKO: standardniZAvtomatskimDodajanjemGoriva. Toplotna podpostaja: toplovod, vrocevod, nizkotlacniParovod, visokotlacniParovod. Sončni sprejemniki energije: nezastekljen, zastekljen, vakuumskiPloscatiAbsorber, vakuumskiCevniAbsorber."
+                    "description": "Dovoljene vrednosti so odvisne od vrste generatorja. Plinski kotel: standardniVentilatorski, standardniAtmosferski, standardniAtmosferskiNad250kW, nizkotemperaturniSpecialniAtmosferski, nizkotemperaturniVentilatorski, kondenzacijski, kondenzacijskiSodobni (kondenzacijski kotel od leta 1999: pri pripravi TSV izkoristek (94 + log Pn) namesto (91 + log Pn)). Kotel na biomaso in ELKO: standardniZAvtomatskimDodajanjemGoriva. Toplotna podpostaja: toplovod, vrocevod, nizkotlacniParovod, visokotlacniParovod. Sončni sprejemniki energije: nezastekljen, zastekljen, vakuumskiPloscatiAbsorber, vakuumskiCevniAbsorber."
                 },
                 "regulacija": {
                     "type": "string",

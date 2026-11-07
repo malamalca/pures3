@@ -101,10 +101,10 @@ class CalcKonstrukcije
 
         self::vplivZemljine($kons);
 
-        if (!empty($options['referencnaStavba'])) {
-            // todo: takole dele Excel
-            //$kons->U = $kons->TSG->Umax;
-        }
+        // Referenčna stavba: TSG-1-004 (točka 2.4, tabela 8.10.3) predpisuje sestavo (sloje) referenčnih
+        // konstrukcij, ne njihove toplotne prehodnosti. U zato izhaja iz slojev iz lookupReferencneKonstrukcije.json
+        // (npr. zunanji zid 0,2076, streha 0,1821 W/(m2K)). Excel nastavi U = Udov,ref (zid 0,18, streha 0,15),
+        // kar od TSG odstopa; zato U ne prepisujemo.
 
         // TSG-1-004, t. 8.1.3(4): pri prehodu vodne pare v gradnikih proti zemljini se namesto
         // zunanjega zraka upošteva povprečna letna temperatura zemljine (SIST EN ISO 13788, t. 4.2.3(b))

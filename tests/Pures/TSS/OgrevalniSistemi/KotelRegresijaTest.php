@@ -45,4 +45,41 @@ final class KotelRegresijaTest extends TestCase
             1e-9
         );
     }
+
+    /**
+     * Sodobni kondenzacijski kotel (od 1999): pri TSV (94 + log Pn) kot pri ogrevanju, ostali parametri kot pri
+     * kondenzacijskem kotlu. EN 15316-4-1:2008, tabela B.1; excel (list W): "Kondenzacijski sodobni (po 1999)".
+     */
+    public function testSodobniKondenzacijskiKotel(): void
+    {
+        $star = TipPlinskiKotel::Kondenzacijski;
+        $sodobni = TipPlinskiKotel::KondenzacijskiSodobni;
+
+        $this->assertEqualsWithDelta((94 + log10(100)) / 100, $sodobni->izkoristekPolneObremenitveTSV(100), 1e-9);
+        $this->assertEqualsWithDelta(
+            $star->izkoristekPolneObremenitve(100),
+            $sodobni->izkoristekPolneObremenitveTSV(100),
+            1e-9
+        );
+        $this->assertGreaterThan($star->izkoristekPolneObremenitveTSV(100), $sodobni->izkoristekPolneObremenitveTSV(100));
+
+        // ostali parametri so enaki kot pri kondenzacijskem kotlu
+        foreach (['izkoristekPolneObremenitve', 'izkoristekVmesneObremenitve', 'izgubeStandBy', 'izgube70'] as $ime) {
+            $this->assertEqualsWithDelta($star->$ime(100), $sodobni->$ime(100), 1e-12, $ime);
+        }
+        $this->assertEqualsWithDelta(
+            $star->mocPomoznihElektricnihNaprav(100, 'polna'),
+            $sodobni->mocPomoznihElektricnihNaprav(100, 'polna'),
+            1e-12
+        );
+        foreach (
+            [
+                'korekcijskiFaktorIzkoristkaPolneObremenitve', 'korekcijskiFaktorIzkoristkaVmesneObremenitve',
+                'temperaturnaOmejitev', 'temperaturaKotlaVmesneObremenitve', 'faktorIzgubSkoziOvoj',
+            ] as $ime
+        ) {
+            $this->assertEquals($star->$ime(), $sodobni->$ime(), $ime);
+        }
+        $this->assertSame('Kondenzacijski kotel, sodobni (po 1999)', $sodobni->toString());
+    }
 }

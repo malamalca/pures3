@@ -295,6 +295,7 @@ class ShemeTest extends TestCase
             ['neposredno električni sistem brez nazivne moči', '[{"idCone":"C1","vrsta":"neposrednoElektricni","prenosniki":[{"id":"E","vrsta":"elektricnoOgrevalo"}]}]', false],
             ['sklop TSV brez režima', '[{"idCone":"C1","vrsta":"toplovodni","tsv":{"generatorji":["G"]},' . $generator . '}]', false],
             ['neveljaven režim', '[{"idCone":"C1","vrsta":"toplovodni","ogrevanje":{"rezim":"60/40"},' . $generator . '}]', false],
+            ['plinski kondenzacijski kotel, sodobni', '[{"idCone":"C1","vrsta":"toplovodni","generatorji":[{"id":"K","vrsta":"plinskiKotel","tip":"kondenzacijskiSodobni","regulacija":"konstantnaTemperatura"}]}]', true],
             ['plinski kotel brez tipa', '[{"idCone":"C1","vrsta":"toplovodni","generatorji":[{"id":"K","vrsta":"plinskiKotel","regulacija":"konstantnaTemperatura"}]}]', false],
             ['plinski kotel s tipom podpostaje', '[{"idCone":"C1","vrsta":"toplovodni","generatorji":[{"id":"K","vrsta":"plinskiKotel","tip":"toplovod","regulacija":"konstantnaTemperatura"}]}]', false],
             ['hladilni kompresor brez EER', '[{"idCone":"C1","vrsta":"hladilni","hlajenje":{"generatorji":["K"]},"generatorji":[{"id":"K","vrsta":"hladilniKompresor","nazivnaMoc":6}]}]', false],
