@@ -155,9 +155,8 @@ class ZunanjiHrupFasadaTest extends TestCase
      *
      *     tau = Sum( S_i * n_i / Sf * 10^(-(R_i + Ctr_i)/10) )
      *
-     * Stena: Rw 57, m' 400 kg/m2. ZunanjaKonstrukcija Ctr ne prevzame iz
-     * knjižnice, ampak ga pri enopasovnem R izračuna iz površinske mase
-     * (Calc::Ctr): round(16 - 9*log10(400)) = -7, torej R_c = 50 dB.
+     * Stena: Rw 57, deklariran Ctr -6 iz knjižnice (ZunanjaKonstrukcija pri
+     * deklariranem Rw prevzame Ctr iz knjižnice), torej R_c = 51 dB.
      * Okno: Rw 33, Ctr -4 (dR = 0, zato korekcija vgradnje ni uporabljena),
      * torej R_c = 29 dB.
      *
@@ -170,7 +169,7 @@ class ZunanjiHrupFasadaTest extends TestCase
             ['povrsina' => 5.0, 'stevilo' => 1]
         );
 
-        $tau = 6 / 11 * pow(10, -50 / 10) + 5 / 11 * pow(10, -29 / 10);
+        $tau = 6 / 11 * pow(10, -51 / 10) + 5 / 11 * pow(10, -29 / 10);
         $this->assertEqualsWithDelta(-10 * log10($tau), $fasada->Rw, 0.0001);
     }
 }

@@ -16,6 +16,51 @@ class IzracunConeTest extends TestCase
         parent::__construct($name, $data, $dataName);
     }
 
+    public function testRazrediToplotneKapacitete(): void
+    {
+        foreach (Cona::RAZREDI_TOPLOTNE_KAPACITETE as $razred => $vrednost) {
+            $cona = new Cona(null, (object)['klasifikacija' => 'St-1', 'toplotnaKapaciteta' => $razred]);
+            $this->assertSame((float)$vrednost, $cona->toplotnaKapaciteta, $razred);
+        }
+
+        $cona = new Cona(null, (object)['klasifikacija' => 'St-1', 'toplotnaKapaciteta' => 123000]);
+        $this->assertSame(123000.0, $cona->toplotnaKapaciteta);
+
+        $cona = new Cona(null, (object)['klasifikacija' => 'St-1', 'toplotnaKapaciteta' => '165*1000']);
+        $this->assertSame(165000.0, $cona->toplotnaKapaciteta);
+    }
+
+    public function testSencenjeOknaBrezDimenzijStekla(): void
+    {
+        $dir = PROJECTS . 'Pures' . DS . 'TestniProjekt' . DS;
+        $okolje = json_decode(file_get_contents($dir . 'izracuni' . DS . 'okolje.json'));
+        $konstrukcije = new \stdClass();
+        $konstrukcije->transparentne = json_decode(file_get_contents($dir . 'izracuni' . DS . 'konstrukcije' . DS . 'transparentne.json'));
+        $konstrukcije->netransparentne = json_decode(file_get_contents($dir . 'izracuni' . DS . 'konstrukcije' . DS . 'netransparentne.json'));
+        $coneIn = json_decode(file_get_contents($dir . 'podatki' . DS . 'cone.json'));
+
+        // okno s stranskim senčenjem, a brez širine in višine stekla: senčenja ni mogoče izračunati, faktor je 1
+        foreach ($coneIn[0]->ovoj->transparentneKonstrukcije as $el) {
+            if ($el->id == 'O1') {
+                unset($el->sirinaStekla, $el->visinaStekla, $el->sencenjeOvir);
+            }
+        }
+
+        $cona = new Cona($konstrukcije, $coneIn[0]);
+        $cona->analiza($okolje);
+
+        $najdeno = false;
+        foreach ($cona->export()->ovoj->transparentneKonstrukcije as $el) {
+            if ($el->id == 'O1') {
+                $najdeno = true;
+                foreach ($el->faktorSencenja as $f) {
+                    $this->assertEqualsWithDelta(1.0, $f, 1e-9);
+                }
+            }
+        }
+        $this->assertTrue($najdeno);
+    }
+
     public function testValidacijaIzracunaCone(): void
     {
         /** @var \stdClass $okolje */

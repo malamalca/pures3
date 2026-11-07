@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji;
 
+use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izbire\TipPlinskiKotel;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izbire\VrstaLokacijeNamestitve;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izbire\VrstaRegulacijeKotla;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Hranilniki\PosrednoOgrevanHranilnik;
@@ -118,7 +119,10 @@ class Kotel extends Generator
         // pri pripravi TSV se uporabi izkoristek iz tabele 13 (kondenzacijski kotel: 91 + log Pn),
         // razen če ga je uporabnik podal sam
         $izk100 = $this->izkoristekPolneObremenitve;
-        if (!$this->izkoristekPolneObremenitveNastavljen && method_exists($this->tip, 'izkoristekPolneObremenitveTSV')) {
+        if (
+            !$this->izkoristekPolneObremenitveNastavljen
+            && $this->tip instanceof TipPlinskiKotel
+        ) {
             $izk100 = $this->tip->izkoristekPolneObremenitveTSV($this->nazivnaMoc);
         }
         $f_kor100 = $this->tip->korekcijskiFaktorIzkoristkaPolneObremenitve();

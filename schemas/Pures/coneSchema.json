@@ -235,6 +235,12 @@
                         "items": {
                             "type": "object",
                             "required": [],
+                            "description": "Okno ali vrata. Dimenzije se podajo na enega od treh načinov: (1) delezOkvirja, (2) sirinaStekla in visinaStekla, (3) A in B (zunanja mera; širina okvirja sirinaOkvirja je pri elementu ali pri konstrukciji okna). Brez enega od teh sta delež okvirja 1 in sončni dobitki 0. Senčenje nadstreška in stranic (stranskoSencenje, sencenjeOvir) se izračuna le, če sta podani širina in višina stekla (način 2 ali 3). Glej docs/Okna-vnos-podatkov.md.",
+                            "anyOf": [
+                                {"required": ["delezOkvirja"]},
+                                {"required": ["sirinaStekla", "visinaStekla"]},
+                                {"required": ["A", "B"]}
+                            ],
                             "properties": {
                                 "idKonstrukcije": {"type": "string"},
                                 "opis": {"type": "string"},
@@ -245,9 +251,12 @@
                                 "naklon": {"enum": [0, 15, 30, 45, 60, 75, 90]},
                                 "orientacija": {"enum": ["S", "SV", "V", "JV", "J", "JZ", "Z", "SZ"]},
 
-                                "visinaStekla": {"oneOf": [{"type": "number"}, {"type": "string"}]},
-                                "sirinaStekla": {"oneOf": [{"type": "number"}, {"type": "string"}]},
-                                "delezOkvirja": {"oneOf": [{"type": "number"}, {"type": "string"}]},
+                                "delezOkvirja": {"oneOf": [{"type": "number"}, {"type": "string"}], "description": "Način 1: delež okvirja (1 − delež zasteklitve) [-]"},
+                                "visinaStekla": {"oneOf": [{"type": "number"}, {"type": "string"}], "description": "Način 2: višina stekla [m]"},
+                                "sirinaStekla": {"oneOf": [{"type": "number"}, {"type": "string"}], "description": "Način 2: širina stekla [m]"},
+                                "A": {"oneOf": [{"type": "number"}, {"type": "string"}], "description": "Način 3: zunanja širina okna [m]"},
+                                "B": {"oneOf": [{"type": "number"}, {"type": "string"}], "description": "Način 3: zunanja višina okna [m]"},
+                                "sirinaOkvirja": {"type": "number", "description": "Način 3: širina okvirja [m]; če ni podana, se vzame iz konstrukcije okna"},
                                 "dolzinaOkvirja": {"oneOf": [{"type": "number"}, {"type": "string"}]},
 
                                 "faktorSencil": {"type": "number"},

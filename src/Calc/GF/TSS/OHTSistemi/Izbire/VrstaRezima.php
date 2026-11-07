@@ -22,8 +22,8 @@ enum VrstaRezima: string
      */
     public function projektnaTemperatura()
     {
-        // 70/55: srednja temperatura ogrevnega medija (70 + 55) / 2 = 62,5 °C, enako kot pri 55/45 (50 °C)
-        $temperature = [35, 35, 50, 62.5];
+        // Tabela 11: nizkotemperaturni 35 °C, srednjetemperaturni 50 °C, visokotemperaturni (70/55) 70 °C
+        $temperature = [35, 35, 50, 70];
 
         return $temperature[$this->getOrdinal()];
     }
@@ -44,7 +44,7 @@ enum VrstaRezima: string
             $srednjeTemperature = [32.5, 35, 50, 62.5];
         } else {
             // vse ostalo
-            $this->preveriPodporoRezima70_55('izven toplovodnih sistemov');
+            $this->preveriPodporoRezima7055('izven toplovodnih sistemov');
             $srednjeTemperature = [35, 50, 62.5];
         }
 
@@ -58,7 +58,9 @@ enum VrstaRezima: string
      */
     public function temperaturaPonora()
     {
-        $this->preveriPodporoRezima70_55('pri toplotnih črpalkah (tabela relativnih moči velja za temperature ponora 35, 40 in 55 °C)');
+        $this->preveriPodporoRezima7055(
+            'pri toplotnih črpalkah (tabela relativnih moči velja za temperature ponora 35, 40 in 55 °C)'
+        );
         $temperaturePonora = [35, 40, 55];
 
         return $temperaturePonora[$this->getOrdinal()];
@@ -71,7 +73,7 @@ enum VrstaRezima: string
      */
     public function faktorDeltaTempTC()
     {
-        $this->preveriPodporoRezima70_55('pri toplotnih črpalkah');
+        $this->preveriPodporoRezima7055('pri toplotnih črpalkah');
 
         return $this->getOrdinal() == 0 ? 1.02 : 1.051;
     }
@@ -93,7 +95,7 @@ enum VrstaRezima: string
         ) {
             $deltaT_HK = $deltaTHKLookup[$this->getOrdinal()][0];
         } else {
-            $this->preveriPodporoRezima70_55('izven toplovodnih sistemov');
+            $this->preveriPodporoRezima7055('izven toplovodnih sistemov');
             $deltaT_HK = $deltaTHKLookup[$this->getOrdinal()][1];
         }
 
@@ -108,7 +110,7 @@ enum VrstaRezima: string
      * @return void
      * @throws \Exception Če je režim 70/55 in okoliščine niso podprte
      */
-    private function preveriPodporoRezima70_55(string $kje): void
+    private function preveriPodporoRezima7055(string $kje): void
     {
         if ($this == self::Rezim_70_55) {
             throw new \Exception(sprintf('Temperaturni režim 70/55 ni podprt %s.', $kje));

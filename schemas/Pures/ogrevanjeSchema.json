@@ -247,13 +247,13 @@
                 "elektricnaMocNaPrimarnemKrogu": {
                     "type": "number",
                     "minimum": 0,
-                    "title": "Električna moč črpalke na primarnem krogu P<sub>aux,prim</sub> [kW]",
+                    "title": "Električna moč črpalke na primarnem krogu P<sub>aux,prim</sub> [W]",
                     "description": "Podatek toplotne črpalke. Privzeta vrednost je 0."
                 },
                 "elektricnaMocNaSekundarnemKrogu": {
                     "type": "number",
                     "minimum": 0,
-                    "title": "Električna moč črpalke na sekundarnem krogu P<sub>aux,sec</sub> [kW]",
+                    "title": "Električna moč črpalke na sekundarnem krogu P<sub>aux,sec</sub> [W]",
                     "description": "Podatek toplotne črpalke. Privzeta vrednost je 0."
                 },
 

@@ -104,7 +104,8 @@ enum TipElko: string
      */
     public function temperaturaKotlaVmesneObremenitve()
     {
-        $t = [70];
+        // Tabela 15: standardni kotel (tekoče gorivo) 50 °C
+        $t = [50];
 
         return $t[0];
     }
@@ -146,7 +147,8 @@ enum TipElko: string
     public function izgube70($nazivnaMoc)
     {
         return match ($this) {
-            self::StandardniZAvtomatskimDodajanjemGoriva => 14 * pow($nazivnaMoc, -0.28) / 100,
+            // Tabela 24: plinski / oljni kotel z ventilatorskim gorilnikom
+            self::StandardniZAvtomatskimDodajanjemGoriva => 8.5 * pow($nazivnaMoc, -0.4) / 100,
         };
     }
 
@@ -189,7 +191,8 @@ enum TipElko: string
      */
     public function vmesnaObremenitev()
     {
-        return 0.4;
+        // Tabela 15 / enačba 93: za kotle na tekoča goriva je β,test,Pint = 0,3
+        return 0.3;
     }
 
     /**
@@ -203,18 +206,17 @@ enum TipElko: string
     {
         switch ($obremenitev) {
             case 'polna':
-                // AI254
+                // Tabela 17: kotel z ventilatorskim gorilnikom
                 return match ($this) {
-                    self::StandardniZAvtomatskimDodajanjemGoriva => (2.6 * $nazivnaMoc + 60) / 1000,
+                    self::StandardniZAvtomatskimDodajanjemGoriva => 0.045 * pow($nazivnaMoc, 0.48),
                 };
             case 'vmesna':
-                // AI256
                 return match ($this) {
-                    self::StandardniZAvtomatskimDodajanjemGoriva => (2.2 * $nazivnaMoc + 70) / 1000,
+                    self::StandardniZAvtomatskimDodajanjemGoriva => 0.015 * pow($nazivnaMoc, 0.48),
                 };
             case 'min':
                 return match ($this) {
-                    self::StandardniZAvtomatskimDodajanjemGoriva => 0.015,
+                    self::StandardniZAvtomatskimDodajanjemGoriva => 0.0,
                 };
             default:
                 return 0.0;

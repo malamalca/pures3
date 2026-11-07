@@ -27,7 +27,7 @@ class IzracunUdarnegaHrupa extends Command
 
         $konstrukcijeLib = App::loadProjectCalculation('Hrup', $projectId, 'elementi' . DS . 'konstrukcije');
 
-        /** @var array $hrupIn */
+        /** @var array|null $hrupIn */
         $hrupIn = App::loadProjectData('Hrup', $projectId, 'udarniHrup');
         if ($hrupIn === null) {
             return;

@@ -15,8 +15,9 @@ final class VrstaRezimaTest extends TestCase
         $rezim = VrstaRezima::from('70/55');
         $sistem = new ToplovodniOHTSistem();
 
+        // Tabela 11: visokotemperaturni sistem θh,d,n = 70 °C
+        $this->assertEquals(70, $rezim->projektnaTemperatura());
         // srednja temperatura ogrevnega medija (70 + 55) / 2
-        $this->assertEquals(62.5, $rezim->projektnaTemperatura());
         $this->assertEquals(62.5, $rezim->srednjaTemperatura($sistem));
         // ΔθHK = 70 - 55
         $this->assertEquals(15, $rezim->temperaturnaRazlikaStandardnegaRezima($sistem));

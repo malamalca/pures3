@@ -154,11 +154,19 @@ class ShemeTest extends TestCase
             . '"prezracevanje":{"vrsta":"naravno","izmenjava":0.5},'
             . '"infiltracija":{"n50":3,"lega":%s,"zavetrovanost":%s}';
         $ovoj = ',"ovoj":{"netransparentneKonstrukcije":[{"idKonstrukcije":"S1","povrsina":10}],'
-            . '"transparentneKonstrukcije":[{"idKonstrukcije":"O1","povrsina":2}]}';
+            . '"transparentneKonstrukcije":[{"idKonstrukcije":"O1","povrsina":2,"delezOkvirja":0.3}]}';
 
         return [
-            ['element ovoja brez id in idKonstrukcije', '[{' . sprintf($cona, '"naPodezelju"', '"izpostavljenaEnaFasada"') . ',"ovoj":{"transparentneKonstrukcije":[{"povrsina":2}]}}]', true],
+            ['element ovoja brez id in idKonstrukcije', '[{' . sprintf($cona, '"naPodezelju"', '"izpostavljenaEnaFasada"') . ',"ovoj":{"transparentneKonstrukcije":[{"povrsina":2,"delezOkvirja":0.3}]}}]', true],
             ['element ovoja z idKonstrukcije', '[{' . sprintf($cona, '"naPodezelju"', '"izpostavljenaEnaFasada"') . $ovoj . '}]', true],
+            ['okno: delež okvirja', '[{' . sprintf($cona, '"naPodezelju"', '1') . self::okno('"delezOkvirja":0.3') . '}]', true],
+            ['okno: delež okvirja kot izraz', '[{' . sprintf($cona, '"naPodezelju"', '1') . self::okno('"delezOkvirja":"1 - 1.0 * 1.4 / povrsina"') . '}]', true],
+            ['okno: širina in višina stekla', '[{' . sprintf($cona, '"naPodezelju"', '1') . self::okno('"sirinaStekla":1,"visinaStekla":1.4') . '}]', true],
+            ['okno: zunanja mera A in B', '[{' . sprintf($cona, '"naPodezelju"', '1') . self::okno('"A":1.2,"B":2') . '}]', true],
+            ['okno: A, B in širina okvirja', '[{' . sprintf($cona, '"naPodezelju"', '1') . self::okno('"A":1.2,"B":2,"sirinaOkvirja":0.08') . '}]', true],
+            ['okno brez načina podajanja dimenzij', '[{' . sprintf($cona, '"naPodezelju"', '1') . self::okno('"opis":"samo površina"') . '}]', false],
+            ['okno samo s širino stekla', '[{' . sprintf($cona, '"naPodezelju"', '1') . self::okno('"sirinaStekla":1') . '}]', false],
+            ['okno samo z A', '[{' . sprintf($cona, '"naPodezelju"', '1') . self::okno('"A":1.2') . '}]', false],
             ['lega kot zaporedna številka', '[{' . sprintf($cona, '2', '1') . '}]', true],
             ['lega stavbe v gozdu', '[{' . sprintf($cona, '"stavbaVGozdu"', '"izpostavljenaEnaFasada"') . '}]', true],
             ['lega, ki je ni v VrstaLegeStavbe', '[{' . sprintf($cona, '"stavbaNaOtoku"', '"izpostavljenaEnaFasada"') . '}]', false],
@@ -166,6 +174,17 @@ class ShemeTest extends TestCase
             ['lega 0', '[{' . sprintf($cona, '0', '1') . '}]', false],
             ['zavetrovanost izven obsega', '[{' . sprintf($cona, '1', '3') . '}]', false],
         ];
+    }
+
+    /**
+     * Ovoj z enim oknom z dano vsebino (način podajanja dimenzij)
+     *
+     * @param string $okno Dodatna polja okna v JSON
+     * @return string
+     */
+    private static function okno(string $okno): string
+    {
+        return ',"ovoj":{"transparentneKonstrukcije":[{"idKonstrukcije":"O1","povrsina":2,' . $okno . '}]}';
     }
 
     /**

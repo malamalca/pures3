@@ -283,7 +283,7 @@ class TransparentenElementOvoja extends ElementOvoja
                             $faktorjiSencenjaOvir[$this->orientacija][$ovira->kvadrant][$obdobje];
                     }
 
-                    $Fsh_obst = ($H - $h_k_skupaj) * $W / ($W * $H);
+                    $Fsh_obst = $H * $W > 0 ? ($H - $h_k_skupaj) * $W / ($W * $H) : 1;
                 }
 
                 /** ============================================================================================= */
@@ -295,7 +295,9 @@ class TransparentenElementOvoja extends ElementOvoja
                 }
 
                 /* celice AH63:AS63 */
-                $Fsh = $H * $W > 0 ? ($H - $h_ovh) * ($W - $w_fin) / ($W * $H) : 0;
+                // brez podane širine in višine stekla senčenja nadstreška in stranskih ovir ni mogoče izračunati:
+                // faktor ostane 1 (prej 0, kar je okno v celotnem deležu obsevanja popolnoma zasenčilo)
+                $Fsh = $H * $W > 0 ? ($H - $h_ovh) * ($W - $w_fin) / ($W * $H) : 1;
 
                 $this->faktorSencenja[$mesec] = 1 - $delezObsevanja + $Fsh * $delezObsevanja;
 

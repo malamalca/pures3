@@ -16,6 +16,17 @@ use App\Lib\EvalMath;
 
 class Cona
 {
+    /**
+     * Razredi specifične toplotne kapacitete cone C [J/(m²K)] (enum v coneSchema.json)
+     */
+    public const RAZREDI_TOPLOTNE_KAPACITETE = [
+        'zeloLahkeKonstrukcije' => 80000,
+        'lahkeKonstrukcije' => 110000,
+        'srednjeTezkeKonstrukcije' => 165000,
+        'tezkeKonstrukcije' => 260000,
+        'zeloTezkeKonstrukcije' => 370000,
+    ];
+
     public string $id;
     public string $naziv;
     public string $klasifikacija;
@@ -327,6 +338,18 @@ class Cona
                                     (float)$EvalMath->e($this->prezracevanje->volumenDovedenegaZraka->hlajenje);
                             }
                         }
+                    }
+                    break;
+                case 'toplotnaKapaciteta':
+                    if (isset($config->toplotnaKapaciteta)) {
+                        $kapaciteta = $config->toplotnaKapaciteta;
+                        if (is_string($kapaciteta) && isset(self::RAZREDI_TOPLOTNE_KAPACITETE[$kapaciteta])) {
+                            // razred konstrukcije po shemi (zeloLahkeKonstrukcije ... zeloTezkeKonstrukcije)
+                            $kapaciteta = self::RAZREDI_TOPLOTNE_KAPACITETE[$kapaciteta];
+                        } elseif (is_string($kapaciteta)) {
+                            $kapaciteta = (float)$EvalMath->e($kapaciteta);
+                        }
+                        $this->toplotnaKapaciteta = (float)$kapaciteta;
                     }
                     break;
                 default:

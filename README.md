@@ -41,3 +41,7 @@ Skladnos s TSG je opisana v [ločeni datoteki](docs/TSG-1-004-skladnost.md).
 ## Skladnost z validacijskimi testi iz TSG
 
 Skladnost z validacijskimi testi je opisana v [ločeni datoteki](docs/TSG-1-004-validacijski-testi.md)
+
+## Podajanje oken in vrat
+
+Načini podajanja oken in vrat (delež okvirja, mere stekla, zunanja mera) so opisani v [ločeni datoteki](docs/Okna-vnos-podatkov.md).
