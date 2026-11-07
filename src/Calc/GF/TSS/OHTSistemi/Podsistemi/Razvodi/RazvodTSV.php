@@ -208,7 +208,7 @@ class RazvodTSV extends Razvod
                     $potrebnaHidravlicnaEnergija * $fe_crpalke * $faktorRabeEnergije;
 
                 // enačba (149)
-                // todo: excel tega ne upošteva
+                // Excel vračljivih izgub črpalke TSV ne upošteva
                 $this->vracljiveIzgubeTSV[$namen][$mesec] = 0.25 * $this->potrebnaElektricnaEnergija[$namen][$mesec];
 
                 // Delež vrnjene energije v okoliški zrak

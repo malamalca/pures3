@@ -95,7 +95,7 @@ class ToplotnaPodpostaja extends Generator
             $stUr = $stDni * 24;
 
             // faktor [-]
-            // todo: v pdf je exponent 1,3, ne 1/3
+            // enako kot Excel (B_DS · Pn^(1/3)); v pdf je zapisan eksponent 1,3, standarda ni v mapi Standardi
             // enačba 400
             $H_ds = $this->tip->faktorBds($this->razredIzolacije) * pow($this->nazivnaMoc, 1 / 3);
 
@@ -154,7 +154,7 @@ class ToplotnaPodpostaja extends Generator
                 $Fc * ($cona->notranjaTOgrevanje - $rezimRazvoda->projektnaTemperatura());
 
             // faktor [-]
-            // todo: v pdf je exponent 1,3, ne 1/3
+            // enako kot Excel (B_DS · Pn^(1/3)); v pdf je zapisan eksponent 1,3, standarda ni v mapi Standardi
             // enačba 400
             $H_ds = $this->tip->faktorBds($this->razredIzolacije) * pow($this->nazivnaMoc, 1 / 3);
 

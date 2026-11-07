@@ -232,4 +232,93 @@ final class ToplovodniOHTSistemOgrevanjeTCTest extends TestCase
         $expected = [854.77, 550.16, 317.66, 127.85, 21.91, 0.00, 0.00, 0.00, 21.62, 168.07, 567.56, 857.43];
         $this->assertEquals($expected, $roundedResult);
     }
+
+    /**
+     * Toplotna črpalka zemlja/voda; pričakovane vrednosti so iz orodja Excel (list H, vrstice 76 in 77)
+     *
+     * @return void
+     */
+    public function testTCZemljaVoda(): void
+    {
+        $coneIn = json_decode(file_get_contents(PROJECTS . 'Pures' . DS . 'TestniProjekt' . DS . 'izracuni' . DS . 'cone.json'));
+
+        $okolje = new \stdClass();
+        $okolje->projektnaZunanjaT = -13;
+        $okolje->zunanjaT = [-1, 1, 5, 9, 14, 17, 19, 19, 15, 10, 4, 0];
+
+        $pricakovano = [
+            // površinski kolektor: θso = 1,5 + 0,15 θe
+            'povrsinskiKolektor' => [
+                [482.55, 308.18, 175.16, 69.37, 11.65, 0.00, 0.00, 0.00, 11.45, 90.83, 314.19, 482.17],
+                [2.05, 1.28, 0.74, 0.29, 0.05, 0.00, 0.00, 0.00, 0.05, 0.38, 1.32, 2.00],
+            ],
+            // globinski sistem: θso = 10 °C
+            'globinskiSistem' => [
+                [374.55, 241.08, 139.20, 56.02, 9.60, 0.00, 0.00, 0.00, 9.48, 73.65, 248.70, 375.72],
+                [1.68, 1.08, 0.63, 0.25, 0.04, 0.00, 0.00, 0.00, 0.04, 0.33, 1.12, 1.69],
+            ],
+        ];
+
+        foreach ($pricakovano as $sistemVira => [$energijaTC, $pomoznaEnergija]) {
+            $config = <<<EOT
+            {
+                "id": "TC",
+                "idCone": "Cona1",
+                "vrsta": "toplovodni",
+                "energent": "elektrika",
+                "ogrevanje": {
+                    "rezim": "40/30",
+                    "generatorji": ["TC"],
+                    "razvodi": ["Ogrevanje"],
+                    "prenosniki": ["Talno"]
+                },
+                "generatorji": [
+                    {
+                        "id": "TC",
+                        "vrsta": "TC_zemljavoda",
+                        "sistemVira": "$sistemVira",
+                        "nazivnaMoc": 6,
+                        "nazivniCOP": 3,
+                        "elektricnaMocNaPrimarnemKrogu": 6,
+                        "elektricnaMocNaSekundarnemKrogu": 3
+                    }
+                ],
+                "razvodi": [
+                    {
+                        "vrsta": "dvocevni",
+                        "id": "Ogrevanje",
+                        "idPrenosnika": "Talno",
+                        "crpalka": {},
+                        "ceviHorizontaliVodi": {"delezVOgrevaniConi": 0.8},
+                        "ceviDvizniVodi": {"delezVOgrevaniConi": 0.8},
+                        "ceviPrikljucniVodi": {}
+                    }
+                ],
+                "prenosniki": [
+                    {
+                        "id": "Talno",
+                        "vrsta": "ploskovnaOgrevala",
+                        "sistem": "talno_mokri",
+                        "izolacija": "100%",
+                        "hidravlicnoUravnotezenje": "staticnoDviznihVodov",
+                        "regulacijaTemperature": "referencniProstor",
+                        "mocRegulatorja": 1,
+                        "steviloRegulatorjev": 1
+                    }
+                ]
+            }
+            EOT;
+
+            $sistem = new ToplovodniOHTSistem($config);
+            $sistem->analiza($coneIn[0], $okolje);
+
+            $zaokrozeno = fn(array $v) => array_map(fn($el) => round($el, 2), $v);
+            $this->assertEquals($energijaTC, $zaokrozeno($sistem->generatorji[0]->E_tc['ogrevanje']), $sistemVira);
+            $this->assertEquals(
+                $pomoznaEnergija,
+                $zaokrozeno($sistem->generatorji[0]->potrebnaElektricnaEnergija['ogrevanje']),
+                $sistemVira
+            );
+        }
+    }
 }

@@ -166,7 +166,7 @@ class Kotel extends Generator
             $Q_w_g_l_100 = ($sistem->energent->maksimalniIzkoristek() - $izk100) / $izk100 * $Q_w_out_g / $stDniTSV;
 
             // dnevne toplotne izgube grelnika (kotla) v stanju obratovalne pripravljenosti [kWh]
-            // todo: to se v excelu ne upošteva, bi pa morali prišteti v enačbi 131
+            // Excel teh izgub v enačbi 131 ne upošteva, zato jih tudi tukaj ne prištevamo
             // enačba 133
             $Q_w_g_l_P0 = $q_w_g_T * $this->nazivnaMoc / $izk100 * ($stUrNaDanTSV - $t_w_100) *
                 $sistem->energent->maksimalniIzkoristek();
@@ -178,8 +178,7 @@ class Kotel extends Generator
             ////////////////////////////////////////////////////////////////////////////////////////////////////////////
             $this->toplotneIzgube['tsv'][$mesec] = $Q_w_g_l;
 
-            // iz excela
-            // todo: nepoznana enačba
+            // enačba je prevzeta iz Excela (izgube skozi ovoj, ki se vrnejo v cono)
             $Q_w_g_rwg_env = $this->tip->faktorIzgubSkoziOvoj() * $q_w_g_T * $this->nazivnaMoc / $izk100 *
                 ($t_w_100 * $stDniTSV + ($stUrNaDanTSV - $t_w_100) * ($stDniTSV - $d_h_rod));
 
@@ -219,10 +218,7 @@ class Kotel extends Generator
             $stUr = $stDni * 24;
             $stUrNaDanTSV = 24;
 
-            // časovni interval potreben za pripravo tople vode [h]
-            // todo: Excel ne upošteva
-            // enačba 158
-            $stUrTSV = $cona->energijaTSV[$mesec] / ($this->nazivnaMoc * $stUrNaDanTSV);
+            // časovni interval potreben za pripravo tople vode [h]; Excel ga pri ogrevanju ne upošteva (enačba 158)
             $stUrTSV = 0;
 
             // th – mesečne obratovalne ure – čas [h/M]

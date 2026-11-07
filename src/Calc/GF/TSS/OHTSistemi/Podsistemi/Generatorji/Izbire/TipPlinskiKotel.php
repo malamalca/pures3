@@ -78,7 +78,7 @@ enum TipPlinskiKotel: string
             self::NizkotemperaturniSpecialniAtmosferski,
             self::NizkotemperaturniVentilatorski => (87.5 + 1.5 * log10($nazivnaMoc)) / 100,
 
-            // todo: v tabelah je (91 + ...); excel pri ogrevanju uporablja (94 + ...), pri TSV pa (91 + ...),
+            // tabela 13 (TSG-1-004) ima (91 + ...), excel pri ogrevanju uporablja (94 + ...), pri TSV pa (91 + ...),
             // glej izkoristekPolneObremenitveTSV()
             self::Kondenzacijski => (94 + 1 * log10($nazivnaMoc)) / 100,
         };
@@ -119,8 +119,7 @@ enum TipPlinskiKotel: string
      */
     public function korekcijskiFaktorIzkoristkaPolneObremenitve()
     {
-        // todo: 0.002 velja za kondenzacijski kotel (plinasta g)
-        // še en faktor je za kondenzacijski kotel (tekoča g) => 0.0004
+        // 0.002 velja za kondenzacijski kotel na plin; kotli na tekoče gorivo so v TipElko (0.0004)
         $f = [0, 0, 0, 0.0004, 0.0004, 0.002];
 
         return $f[$this->getOrdinal()];
@@ -147,7 +146,7 @@ enum TipPlinskiKotel: string
             self::NizkotemperaturniSpecialniAtmosferski,
             self::NizkotemperaturniVentilatorski => (87.5 + 1.5 * log10($nazivnaMoc)) / 100,
 
-            // todo: v tabelah je (97 + ...); v excelu pa (103 + ...
+            // tabela 13 (TSG-1-004) ima (97 + ...), excel pa (103 + ...)
             self::Kondenzacijski => (103 + 1 * log10($nazivnaMoc)) / 100,
         };
     }
@@ -173,8 +172,7 @@ enum TipPlinskiKotel: string
      */
     public function korekcijskiFaktorIzkoristkaVmesneObremenitve()
     {
-        // todo: 0.002 velja za kondenzacijski kotel (plinasta g)
-        // še en faktor je za kondenzacijski kotel (tekoča g) => 0.001
+        // 0.002 velja za kondenzacijski kotel na plin; kotli na tekoče gorivo so v TipElko
         $f = [0.0004, 0.0004, 0.0004, 0.0004, 0.0004, 0.002];
 
         return $f[$this->getOrdinal()];

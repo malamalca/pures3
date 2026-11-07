@@ -9,6 +9,7 @@ use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Kotel;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\SolarniPaneli;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\SplitSistemKlima;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\ToplotnaCrpalkaVodaVoda;
+use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\ToplotnaCrpalkaZemljaVoda;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\ToplotnaCrpalkaZrakVoda;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\ToplotnaPodpostaja;
 
@@ -29,6 +30,8 @@ class GeneratorFactory
                 return new ToplotnaCrpalkaZrakVoda($options);
             case 'TC_vodavoda':
                 return new ToplotnaCrpalkaVodaVoda($options);
+            case 'TC_zemljavoda':
+                return new ToplotnaCrpalkaZemljaVoda($options);
             case 'toplotnaPodpostaja':
                 return new ToplotnaPodpostaja($options);
             case 'plinskiKotel':

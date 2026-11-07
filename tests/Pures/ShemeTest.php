@@ -297,6 +297,8 @@ class ShemeTest extends TestCase
             ['plinski kotel s tipom podpostaje', '[{"idCone":"C1","vrsta":"toplovodni","generatorji":[{"id":"K","vrsta":"plinskiKotel","tip":"toplovod","regulacija":"konstantnaTemperatura"}]}]', false],
             ['hladilni kompresor brez EER', '[{"idCone":"C1","vrsta":"hladilni","hlajenje":{"generatorji":["K"]},"generatorji":[{"id":"K","vrsta":"hladilniKompresor","nazivnaMoc":6}]}]', false],
             ['sončni sprejemniki brez tipa', '[{"idCone":"C1","vrsta":"toplovodni","generatorji":[{"id":"S","vrsta":"solarniPaneli","povrsina":4}]}]', false],
+            ['toplotna črpalka zemlja/voda s površinskim kolektorjem', '[{"idCone":"C1","vrsta":"toplovodni","generatorji":[{"id":"T","vrsta":"TC_zemljavoda","sistemVira":"povrsinskiKolektor"}]}]', true],
+            ['toplotna črpalka zemlja/voda z neveljavnim sistemom vira', '[{"idCone":"C1","vrsta":"toplovodni","generatorji":[{"id":"T","vrsta":"TC_zemljavoda","sistemVira":"zrak"}]}]', false],
             ['toplotna črpalka voda/voda z neveljavno temperaturo vira', '[{"idCone":"C1","vrsta":"toplovodni","generatorji":[{"id":"T","vrsta":"TC_vodavoda","temperaturaVira":12}]}]', false],
             ['razvod ogrevanja brez opisa cevi', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"razvodi":[{"id":"R","vrsta":"dvocevni"}]}]', false],
             ['solarni razvod brez šifre generatorja', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"razvodi":[{"id":"R","vrsta":"solar"}]}]', false],

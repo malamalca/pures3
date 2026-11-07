@@ -88,7 +88,7 @@ class SplitSistemKlima extends Generator
     public function toplotneIzgube($vneseneIzgube, $sistem, $cona, $okolje, $params = [])
     {
         if (empty($this->nazivnaMoc)) {
-            // todo: tole sem kar povzel po ogrevanju
+            // Excel moči ne računa (vnos E22); privzeta vrednost je ocena po ogrevanju
             $this->nazivnaMoc = ($cona->specTransmisijskeIzgube + $cona->Hve_hlajenje) *
                 (35 - $cona->notranjaTHlajenje) / 1000;
         }
