@@ -67,6 +67,25 @@ class Calc
     }
 
     /**
+     * Temperatura mokrega termometra po Stullovi enačbi
+     *
+     * Enaka enačba kot v orodju PURES 3 (list C <n>, vrstica 106). Arkus tangens je v radianih.
+     *
+     * @param float $T Temperatura zraka (°C)
+     * @param float $relativnaVlaga Relativna vlažnost (%)
+     * @return float
+     */
+    // phpcs:ignore
+    public static function TmokregaTermometra($T, $relativnaVlaga)
+    {
+        return $T * atan(0.152 * sqrt($relativnaVlaga + 8.3136)) +
+            atan($T + $relativnaVlaga) -
+            atan($relativnaVlaga - 1.6763) +
+            0.00391838 * pow($relativnaVlaga, 1.5) * atan(0.0231 * $relativnaVlaga) -
+            4.686;
+    }
+
+    /**
      * Določi, če je podani mesec ogrevan ali ne
      *
      * @param int $mesec Številka meseca 0..11

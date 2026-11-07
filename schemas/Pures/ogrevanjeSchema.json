@@ -294,12 +294,33 @@
                 "vrstaRegulacije": {
                     "enum": ["onOff", "prilagodljivo", "vecstopenjsko"],
                     "title": "Vrsta regulacije hladilnega kompresorja",
-                    "description": "Podatek hladilnega kompresorja. Privzeta vrednost je onOff."
+                    "description": "Podatek hladilnega kompresorja. Privzeta vrednost je onOff. Pri <code>zracno</code> sta za <code>batni</code> in <code>spiralni</code> dovoljeni <code>onOff</code> in <code>vecstopenjsko</code>, za <code>spiralni</code> tudi <code>prilagodljivo</code>, za <code>vijacni</code> in <code>turbinski</code> pa samo <code>prilagodljivo</code>. Pri <code>vodno</code> velja enako, le da <code>spiralni</code> ne pozna <code>prilagodljivo</code>. Druge kombinacije javijo napako."
+                },
+                "regulacijaHladilneMoci": {
+                    "type": "boolean",
+                    "title": "Regulacija hladilne moči generatorja (true/false)",
+                    "description": "Podatek hladilnega kompresorja (v Excelu <code>E9</code>). Pri <code>false</code> je f<sub>hr,pl</sub> = 1, torej brez korekcije po temperaturi okolja kondenzatorja. Privzeta vrednost je true."
+                },
+                "vrstaOdvodaToplote": {
+                    "enum": ["suhiPrenosnik", "vodniHladilniStolp"],
+                    "title": "Odvod toplote s kondenzatorja",
+                    "description": "Podatek hladilnega kompresorja pri <code>vrstaHlajenja: \"vodno\"</code>; pri zračno hlajenem sistemu se ne upošteva. Določa koeficiente polinoma f<sub>hr,pl</sub>, izkoristek prenosnika in računski temperaturi hladilne vode (45/40 °C za suhi prenosnik, 33/27 °C za vodni hladilni stolp). Privzeta vrednost je suhiPrenosnik."
+                },
+                "vrstaRegulacijeTemperatureHladilneVode": {
+                    "enum": ["brezRegulacije", "konstantna", "spremenljiva"],
+                    "title": "Regulacija temperature hladilne vode",
+                    "description": "Podatek hladilnega kompresorja pri <code>vrstaHlajenja: \"vodno\"</code> (v Excelu <code>E13</code>). Pri <code>konstantna</code> je temperatura hladilne vode na vstopu v kondenzator enaka računski vrednosti, drugače se izračuna iterativno; pri <code>spremenljiva</code> je navzdol omejena na 20 °C. Privzeta vrednost je brezRegulacije."
+                },
+                "nazivnaMocPrenosnikaOdvodaToplote": {
+                    "type": "number",
+                    "minimum": 0,
+                    "title": "Nazivna toplotna moč prenosnika za odvod toplote φ<sub>hr,n</sub> [kW]",
+                    "description": "Obvezen podatek hladilnega kompresorja pri <code>vrstaHlajenja: \"vodno\"</code>, razen pri <code>vrstaRegulacijeTemperatureHladilneVode: \"konstantna\"</code>, kjer se ne uporabi. Vstopa v izračun temperature hladilne vode na vstopu v kondenzator. Premajhna vrednost potisne to temperaturo nad območje veljavnosti polinoma f<sub>hr,pl</sub> in izračun javi napako."
                 },
                 "kondenzatorVKanalu": {
                     "type": "boolean",
                     "title": "Kondenzator je vgrajen v kanal (true/false)",
-                    "description": "Podatek hladilnega kompresorja. Privzeta vrednost je false."
+                    "description": "Podatek hladilnega kompresorja pri <code>vrstaHlajenja: \"zracno\"</code>. Pri vodno hlajenem sistemu se ne upošteva (Δϑ<sub>cond</sub> je 4 K ne glede nanj, temperatura okolja kondenzatorja pa je temperatura hladilne vode). Privzeta vrednost je false."
                 },
                 "multiSplit": {
                     "type": "boolean",

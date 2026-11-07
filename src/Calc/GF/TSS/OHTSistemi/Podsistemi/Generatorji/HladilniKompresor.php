@@ -5,7 +5,9 @@ namespace App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji;
 
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izbire\VrstaHladilnegaKompresorja;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izbire\VrstaHlajenjaHladilnegaSistema;
+use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izbire\VrstaOdvodaToplote;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izbire\VrstaRegulacijeHladilnegaKompresorja;
+use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izbire\VrstaRegulacijeTemperatureHladilneVode;
 use App\Calc\GF\TSS\TSSPorociloNiz;
 use App\Calc\GF\TSS\TSSPorociloPodatek;
 use App\Lib\Calc;
@@ -23,6 +25,31 @@ class HladilniKompresor extends Generator
     public VrstaHlajenjaHladilnegaSistema $vrstaHlajenja;
     public VrstaHladilnegaKompresorja $vrstaKompresorja;
     public VrstaRegulacijeHladilnegaKompresorja $vrstaRegulacije;
+    public VrstaOdvodaToplote $vrstaOdvodaToplote;
+    public VrstaRegulacijeTemperatureHladilneVode $vrstaRegulacijeTemperatureHladilneVode;
+
+    /**
+     * φhr,n - nazivna toplotna moč prenosnika za odvod toplote (kW), samo vodno hlajen sistem
+     */
+    public float $nazivnaMocPrenosnikaOdvodaToplote = 0;
+
+    /**
+     * Regulacija hladilne moči generatorja (orodje PURES 3, izbira E9). Brez nje je f_hr,pl = 1.
+     */
+    public bool $regulacijaHladilneMoci = true;
+
+    /**
+     * ϑC,wat,hr,in - izračunana temperatura hladilne vode na vstopu v kondenzator po mesecih
+     * (samo vodno hlajen sistem)
+     */
+    // phpcs:ignore
+    public array $TvstopneHladilneVode = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+    /**
+     * Največje število iteracij za temperaturo hladilne vode in zahtevana natančnost (K)
+     */
+    private const ITERACIJE_T_HLADILNE_VODE = 50;
+    private const NATANCNOST_T_HLADILNE_VODE = 0.0001;
 
     public int $TizhodnegaZraka = 20;
 
@@ -31,31 +58,61 @@ class HladilniKompresor extends Generator
     public array $E_C_gen = [0, 0, 0, 0, 0, 0, 0, 0, 0,0, 0, 0];
 
     private array $performanceLevels = [
-        // VrstaHladilnegaKompresorja::Batni
+        // VrstaHlajenjaHladilnegaSistema::ZracnoHlajen
         0 => [
-            // VrstaRegulacijeHladilnegaKompresorja::OnOff
-            0 => [0.83, 0.87, 0.92, 0.95, 0.98, 1.00, 1.01, 1.02, 1.01, 1.00],
-            // VrstaRegulacijeHladilnegaKompresorja::Vecstopenjsko
-            2 => [0.87, 1.03, 1.05, 1.06, 1.03, 1.08, 1.09, 1.07, 1.03, 1.00],
+            // VrstaHladilnegaKompresorja::Batni
+            0 => [
+                // VrstaRegulacijeHladilnegaKompresorja::OnOff
+                0 => [0.83, 0.87, 0.92, 0.95, 0.98, 1.00, 1.01, 1.02, 1.01, 1.00],
+                // VrstaRegulacijeHladilnegaKompresorja::Vecstopenjsko
+                2 => [0.87, 1.03, 1.05, 1.06, 1.03, 1.08, 1.09, 1.07, 1.03, 1.00],
+            ],
+            // VrstaHladilnegaKompresorja::Spiralni
+            1 => [
+                // VrstaRegulacijeHladilnegaKompresorja::OnOff
+                0 => [0.83, 0.87, 0.92, 0.95, 0.98, 1.00, 1.01, 1.02, 1.01, 1.00],
+                // VrstaRegulacijeHladilnegaKompresorja::Vecstopenjsko
+                2 => [0.87, 1.03, 1.05, 1.06, 1.03, 1.08, 1.09, 1.07, 1.03, 1.00],
+                // VrstaRegulacijeHladilnegaKompresorja::Prilagodljivo
+                1 => [0.43, 0.54, 0.65, 0.75, 0.84, 0.91, 0.97, 1.01, 1.02, 1.00],
+            ],
+            // VrstaHladilnegaKompresorja::Vijačni
+            2 => [
+                // VrstaRegulacijeHladilnegaKompresorja::Prilagodljivo
+                1 => [1.19, 1.19, 1.13, 1.08, 1.05, 1.04, 1.03, 1.03, 1.02, 1.00],
+            ],
+            // VrstaHladilnegaKompresorja::Turbinski
+            3 => [
+                // VrstaRegulacijeHladilnegaKompresorja::Prilagodljivo
+                1 => [1.4, 1.4, 1.32, 1.24, 1.18, 1.13, 1.09, 1.06, 1.03, 1.00],
+            ],
         ],
-        // VrstaHladilnegaKompresorja::Spiralni
+        // VrstaHlajenjaHladilnegaSistema::VodnoHlajen
         1 => [
-            // VrstaRegulacijeHladilnegaKompresorja::OnOff
-            0 => [0.83, 0.87, 0.92, 0.95, 0.98, 1.00, 1.01, 1.02, 1.01, 1.00],
-            // VrstaRegulacijeHladilnegaKompresorja::Vecstopenjsko
-            2 => [0.87, 1.03, 1.05, 1.06, 1.03, 1.08, 1.09, 1.07, 1.03, 1.00],
-            // VrstaRegulacijeHladilnegaKompresorja::Prilagodljivo
-            1 => [0.43, 0.54, 0.65, 0.75, 0.84, 0.91, 0.97, 1.01, 1.02, 1.00],
-        ],
-        // VrstaHladilnegaKompresorja::Vijačni
-        2 => [
-            // VrstaRegulacijeHladilnegaKompresorja::Prilagodljivo
-            1 => [1.19, 1.19, 1.13, 1.08, 1.05, 1.04, 1.03, 1.03, 1.02, 1.00],
-        ],
-        // VrstaHladilnegaKompresorja::Turbinski
-        3 => [
-            // VrstaRegulacijeHladilnegaKompresorja::Prilagodljivo
-            1 => [1.4, 1.4, 1.32, 1.24, 1.18, 1.13, 1.09, 1.06, 1.03, 1.00],
+            // VrstaHladilnegaKompresorja::Batni
+            0 => [
+                // VrstaRegulacijeHladilnegaKompresorja::OnOff
+                0 => [0.96, 0.94, 0.92, 0.90, 0.90, 0.90, 0.92, 0.94, 0.96, 1.00],
+                // VrstaRegulacijeHladilnegaKompresorja::Vecstopenjsko
+                2 => [1.14, 1.17, 1.19, 1.20, 1.18, 1.16, 1.13, 1.10, 1.05, 1.00],
+            ],
+            // VrstaHladilnegaKompresorja::Spiralni
+            1 => [
+                // VrstaRegulacijeHladilnegaKompresorja::OnOff
+                0 => [0.96, 0.94, 0.92, 0.90, 0.90, 0.90, 0.92, 0.94, 0.96, 1.00],
+                // VrstaRegulacijeHladilnegaKompresorja::Vecstopenjsko
+                2 => [1.14, 1.17, 1.19, 1.20, 1.18, 1.16, 1.13, 1.10, 1.05, 1.00],
+            ],
+            // VrstaHladilnegaKompresorja::Vijačni
+            2 => [
+                // VrstaRegulacijeHladilnegaKompresorja::Prilagodljivo
+                1 => [0.62, 0.77, 0.88, 0.95, 0.98, 1.00, 1.00, 0.99, 0.99, 1.00],
+            ],
+            // VrstaHladilnegaKompresorja::Turbinski
+            3 => [
+                // VrstaRegulacijeHladilnegaKompresorja::Prilagodljivo
+                1 => [1.42, 1.41, 1.38, 1.34, 1.29, 1.24, 1.18, 1.12, 1.06, 1.00],
+            ],
         ],
     ];
 
@@ -83,8 +140,28 @@ class HladilniKompresor extends Generator
         $this->vrstaHlajenja = VrstaHlajenjaHladilnegaSistema::from($config->vrstaHlajenja ?? 'zracno');
         $this->vrstaKompresorja = VrstaHladilnegaKompresorja::from($config->vrstaKompresorja ?? 'batni');
         $this->vrstaRegulacije = VrstaRegulacijeHladilnegaKompresorja::from($config->vrstaRegulacije ?? 'onOff');
+        $this->vrstaOdvodaToplote = VrstaOdvodaToplote::from($config->vrstaOdvodaToplote ?? 'suhiPrenosnik');
+        $this->vrstaRegulacijeTemperatureHladilneVode = VrstaRegulacijeTemperatureHladilneVode::from(
+            $config->vrstaRegulacijeTemperatureHladilneVode ?? 'brezRegulacije'
+        );
+
+        $this->regulacijaHladilneMoci = (bool)($config->regulacijaHladilneMoci ?? true);
 
         $this->TizhodnegaZraka = $config->TizhodnegaZraka ?? 20;
+
+        $this->nazivnaMocPrenosnikaOdvodaToplote = (float)($config->nazivnaMocPrenosnikaOdvodaToplote ?? 0);
+
+        if (
+            $this->vrstaHlajenja == VrstaHlajenjaHladilnegaSistema::VodnoHlajen &&
+            $this->vrstaRegulacijeTemperatureHladilneVode !=
+                VrstaRegulacijeTemperatureHladilneVode::KonstantnaTemperatura &&
+            $this->nazivnaMocPrenosnikaOdvodaToplote <= 0
+        ) {
+            throw new \Exception(
+                'Ni vpisane nazivne toplotne moči prenosnika za odvod toplote (φhr,n) ' .
+                'vodno hlajenega hladilnega sistema.'
+            );
+        }
 
         $this->kondenzatorVKanalu = (bool)($config->kondenzatorVKanalu ?? false);
 
@@ -121,66 +198,45 @@ class HladilniKompresor extends Generator
                 // f_C,pl
                 $f_Cpl = $potrebnaEnergija / $stUrNaMesec / $this->nazivnaMoc;
 
-                $temperaturaOkoljaKondenzatorja =
-                    $this->kondenzatorVKanalu ? $cona->notranjaTHlajenje : $okolje->zunanjaT[$mesec];
+                $k = $f_Cpl > 1 ? 1.0 : round($f_Cpl, 1);
 
-                $idx = (int)(($f_Cpl > 1 ? 1 : round($f_Cpl, 1)) * 10 - 1);
+                if ($k == 0.0) {
+                    // orodje PURES 3: pri f_C,pl pod 0,05 je f_C,pl,k = 1
+                    $f_C_pl_k = 1.0;
+                } else {
+                    $idx = (int)round($k * 10) - 1;
 
-                $vrstaKompresorja = $this->vrstaKompresorja->getOrdinal();
+                    $levels = $this->performanceLevels[$this->vrstaHlajenja->getOrdinal()] ?? [];
+                    $levels = $levels[$this->vrstaKompresorja->getOrdinal()] ?? [];
+                    $levels = $levels[$this->vrstaRegulacije->getOrdinal()] ?? [];
 
-                if (!isset($this->performanceLevels[$vrstaKompresorja][$this->vrstaRegulacije->getOrdinal()][$idx])) {
-                    throw new \Exception('Kombinacija kompresor/regulacija ne obstaja.');
+                    if (!isset($levels[$idx])) {
+                        throw new \Exception('Kombinacija kompresor/regulacija ne obstaja.');
+                    }
+                    $f_C_pl_k = $levels[$idx];
                 }
-                $f_C_pl_k = $this->performanceLevels[$vrstaKompresorja][$this->vrstaRegulacije->getOrdinal()][$idx];
 
-                $a = $this->vrstaKompresorja->faktorA($this->vrstaHlajenja);
-
-                $f_hr_pl =
-                    $a[0] + $a[1] * $temperaturaOkoljaKondenzatorja + $a[2] * pow($temperaturaOkoljaKondenzatorja, 2);
-
-                $PLV = $f_C_pl_k * $f_hr_pl * 1 * 1;
-
-                if (
-                    (
-                        273.15 +
-                        $temperaturaOkoljaKondenzatorja +
-                        $this->vrstaHlajenja->deltaTnaKondenzatorju($this->kondenzatorVKanalu)
-                    ) -
-                    (273.15 + $this->TizhodnegaZraka - $this->vrstaHlajenja->deltaTnaUparjalniku()) == 0
-                ) {
-                    $temperaturaOkoljaKondenzatorja++;
-                }
-                // f_EER_corr
-                $this->korekcijskiFaktorEER[$mesec] =
-                    (273.15 + $this->TizhodnegaZraka - $this->vrstaHlajenja->deltaTnaUparjalniku()) /
-                        (
-                            (
-                                273.15 +
-                                $temperaturaOkoljaKondenzatorja +
-                                $this->vrstaHlajenja->deltaTnaKondenzatorju($this->kondenzatorVKanalu)
-                            ) -
-                            (273.15 + $this->TizhodnegaZraka - $this->vrstaHlajenja->deltaTnaUparjalniku())
-                        )
-                    /
-                    (
-                        (
-                            273.15 +
-                            $this->vrstaHlajenja->TnaIzstopuIzUparjalnika() -
-                            $this->vrstaHlajenja->deltaTnaUparjalniku()
-                        ) /
-                        (
-                            (
-                                273.15 +
-                                $this->vrstaHlajenja->TzaHlajenjeKondenzatorja() +
-                                $this->vrstaHlajenja->deltaTnaKondenzatorju($this->kondenzatorVKanalu)
-                            ) -
-                            (
-                                273.15 +
-                                $this->vrstaHlajenja->TnaIzstopuIzUparjalnika() -
-                                $this->vrstaHlajenja->deltaTnaUparjalniku()
-                            )
-                        )
+                // ϑC,gen,hr,req,in,ref: temperatura, ki vstopa v f_hr,pl in f_EER,corr. Pri zračno
+                // hlajenem sistemu je to temperatura zraka okoli kondenzatorja, pri vodno hlajenem
+                // pa temperatura hladilne vode na vstopu v kondenzator.
+                if ($this->vrstaHlajenja == VrstaHlajenjaHladilnegaSistema::VodnoHlajen) {
+                    $temperaturaOkoljaKondenzatorja = $this->izracunTvstopneHladilneVode(
+                        $vneseneIzgube[$mesec],
+                        $f_C_pl_k,
+                        $okolje->zunanjaT[$mesec],
+                        $okolje->zunanjaVlaga[$mesec],
+                        $stUrNaMesec
                     );
+                    $this->TvstopneHladilneVode[$mesec] = $temperaturaOkoljaKondenzatorja;
+                } else {
+                    $temperaturaOkoljaKondenzatorja =
+                        $this->kondenzatorVKanalu ? $cona->notranjaTHlajenje : $okolje->zunanjaT[$mesec];
+                }
+
+                $PLV = $f_C_pl_k * $this->faktorHrPl($temperaturaOkoljaKondenzatorja) * 1 * 1;
+
+                // f_EER_corr
+                $this->korekcijskiFaktorEER[$mesec] = $this->korekcijskiFaktorEER($temperaturaOkoljaKondenzatorja);
 
                 $E_C_gen_el_in = $vneseneIzgube[$mesec] /
                     ($this->korekcijskiFaktorEER[$mesec] * $this->EER * $PLV);
@@ -195,6 +251,143 @@ class HladilniKompresor extends Generator
             $this->toplotneIzgube['hlajenje'][$mesec] =
                         ($this->toplotneIzgube['hlajenje'][$mesec] ?? 0) + 0;
         }
+    }
+
+    /**
+     * f_hr,pl - korekcija zaradi temperature okolja kondenzatorja
+     *
+     * Brez regulacije hladilne moči generatorja (orodje PURES 3, izbira E9 = Ne) je f_hr,pl = 1.
+     *
+     * @param float $temperaturaOkoljaKondenzatorja ϑC,gen,hr,req,in,ref (°C)
+     * @return float
+     */
+    private function faktorHrPl($temperaturaOkoljaKondenzatorja)
+    {
+        if (!$this->regulacijaHladilneMoci) {
+            return 1.0;
+        }
+
+        $a = $this->vrstaKompresorja->faktorA($this->vrstaHlajenja, $this->vrstaOdvodaToplote);
+
+        return $a[0] + $a[1] * $temperaturaOkoljaKondenzatorja +
+            $a[2] * pow($temperaturaOkoljaKondenzatorja, 2);
+    }
+
+    /**
+     * f_EER,corr - korekcija nazivnega EER na dejanske temperaturne razmere
+     *
+     * @param float $temperaturaOkoljaKondenzatorja ϑC,gen,hr,req,in,ref (°C)
+     * @return float
+     */
+    private function korekcijskiFaktorEER($temperaturaOkoljaKondenzatorja)
+    {
+        $deltaCond = $this->vrstaHlajenja->deltaTnaKondenzatorju($this->kondenzatorVKanalu);
+        $deltaEvap = $this->vrstaHlajenja->deltaTnaUparjalniku();
+
+        $TnosilcaHladu = 273.15 + $this->TizhodnegaZraka - $deltaEvap;
+        $TnazivnaNosilcaHladu = 273.15 + $this->vrstaHlajenja->TnaIzstopuIzUparjalnika() - $deltaEvap;
+
+        if ((273.15 + $temperaturaOkoljaKondenzatorja + $deltaCond) - $TnosilcaHladu == 0) {
+            $temperaturaOkoljaKondenzatorja++;
+        }
+
+        return $TnosilcaHladu / ((273.15 + $temperaturaOkoljaKondenzatorja + $deltaCond) - $TnosilcaHladu) /
+            (
+                $TnazivnaNosilcaHladu /
+                (
+                    (273.15 + $this->vrstaHlajenja->TzaHlajenjeKondenzatorja() + $deltaCond) -
+                    $TnazivnaNosilcaHladu
+                )
+            );
+    }
+
+    /**
+     * ϑC,wat,hr,in - temperatura hladilne vode na vstopu v kondenzator
+     *
+     * Temperatura na vstopu je odvisna od temperature na izstopu iz prenosnika za odvod toplote,
+     * ta pa spet od vstopne; odvedena toplota je poleg tega odvisna od f_EER,corr, torej od iskane
+     * temperature. Orodje PURES 3 to krožno odvisnost razreši z iteracijo (makro prepiše vrstico
+     * 128 v vrstico 131), zato je tu enako: iteracija se začne pri računski vrednosti in teče do
+     * konvergence.
+     *
+     * @param float $vneseneIzgube Vnesene izgube predhodnih podsistemov v tem mesecu (kWh)
+     * @param float $f_C_pl_k Faktor delne obremenitve kompresorja
+     * @param float $zunanjaT Zunanja temperatura (°C)
+     * @param float $zunanjaVlaga Zunanja relativna vlažnost (%)
+     * @param float $stUrNaMesec t_C,gen,op,m - število ur delovanja v mesecu
+     * @return float
+     */
+    // phpcs:ignore
+    private function izracunTvstopneHladilneVode(
+        $vneseneIzgube,
+        $f_C_pl_k,
+        $zunanjaT,
+        $zunanjaVlaga,
+        $stUrNaMesec
+    ) {
+        $Tref = $this->vrstaOdvodaToplote->TvstopneHladilneVode();
+
+        if (
+            $this->vrstaRegulacijeTemperatureHladilneVode ==
+            VrstaRegulacijeTemperatureHladilneVode::KonstantnaTemperatura
+        ) {
+            return $Tref;
+        }
+
+        $TmokregaTermometra = Calc::TmokregaTermometra($zunanjaT, $zunanjaVlaga);
+        $izkoristek = $this->vrstaOdvodaToplote->izkoristek($TmokregaTermometra);
+        $Tponora = $this->vrstaOdvodaToplote->TponoraToplote($zunanjaT, $TmokregaTermometra);
+        $deltaTref = $Tref - $this->vrstaOdvodaToplote->TizstopneHladilneVode();
+
+        $Tvstopna = $Tref;
+        $konvergirala = false;
+
+        for ($i = 0; $i < self::ITERACIJE_T_HLADILNE_VODE; $i++) {
+            // ϑC,wat,hr,out - temperatura na izstopu iz prenosnika za odvod toplote
+            $Tizstopna = $Tvstopna - $izkoristek * ($Tvstopna - $Tponora);
+
+            // Q_hr,out - toplota, odvedena prek prenosnika
+            $odvedenaToplota = $vneseneIzgube *
+                (1 + 1 / ($this->EER * $f_C_pl_k * $this->korekcijskiFaktorEER($Tvstopna)));
+
+            $nova = $Tizstopna +
+                $odvedenaToplota / ($stUrNaMesec * $this->nazivnaMocPrenosnikaOdvodaToplote) * $deltaTref;
+
+            if (
+                $this->vrstaRegulacijeTemperatureHladilneVode ==
+                VrstaRegulacijeTemperatureHladilneVode::SpremenljivaTemperatura
+            ) {
+                $nova = max(20.0, $nova);
+            }
+
+            $konvergirala = abs($nova - $Tvstopna) < self::NATANCNOST_T_HLADILNE_VODE;
+            $Tvstopna = $nova;
+
+            if ($konvergirala) {
+                break;
+            }
+        }
+
+        // Pri premajhnem prenosniku za odvod toplote iteracija divergira oziroma se ustavi nad
+        // območjem veljavnosti polinoma f_hr,pl, kjer ta postane negativen in da negativno
+        // potrebno energijo. Zgornjo mejo zato preverimo; spodnja je samo ekstrapolacija.
+        $zgornjaMeja = $this->vrstaKompresorja->obmocjeVeljavnostiFaktorA(
+            $this->vrstaHlajenja,
+            $this->vrstaOdvodaToplote
+        )[1];
+
+        if (!$konvergirala || $Tvstopna > $zgornjaMeja) {
+            throw new \Exception(sprintf(
+                'Temperatura hladilne vode na vstopu v kondenzator (%s) presega območje ' .
+                'veljavnosti %.0f °C. Nazivna toplotna moč prenosnika za odvod toplote ' .
+                '(%.2f kW) je premajhna.',
+                $konvergirala ? sprintf('%.1f °C', $Tvstopna) : 'izračun ne konvergira',
+                $zgornjaMeja,
+                $this->nazivnaMocPrenosnikaOdvodaToplote
+            ));
+        }
+
+        return $Tvstopna;
     }
 
     /**
@@ -278,6 +471,36 @@ class HladilniKompresor extends Generator
             $this->TizhodnegaZraka,
             '°C'
         );
+
+        if ($this->vrstaHlajenja == VrstaHlajenjaHladilnegaSistema::VodnoHlajen) {
+            $this->porociloPodatki[] = new TSSPorociloPodatek(
+                '',
+                'Odvod toplote s kondenzatorja',
+                $this->vrstaOdvodaToplote->toString(),
+                ''
+            );
+            $this->porociloPodatki[] = new TSSPorociloPodatek(
+                '',
+                'Regulacija temperature hladilne vode',
+                $this->vrstaRegulacijeTemperatureHladilneVode->toString(),
+                ''
+            );
+            $this->porociloPodatki[] = new TSSPorociloPodatek(
+                'φ<sub>hr,n</sub>',
+                'Nazivna toplotna moč prenosnika za odvod toplote',
+                $this->nazivnaMocPrenosnikaOdvodaToplote,
+                'kW'
+            );
+
+            $this->porociloNizi[] = new TSSPorociloNiz(
+                'Twat',
+                'ϑ<sub>C,wat,hr,in</sub>',
+                'Temperatura hladilne vode na vstopu v kondenzator',
+                $this->TvstopneHladilneVode,
+                1,
+                false
+            );
+        }
 
         $this->porociloNizi[] = new TSSPorociloNiz(
             'tCgen',
