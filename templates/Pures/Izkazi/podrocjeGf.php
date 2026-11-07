@@ -326,7 +326,22 @@
 
 <!-- ---------------------------------------------------------------------------- -->
 <?php
-    // TODO: Izpis faktorja dnevne svetlobe po conah
+    // Načrtovani FDS se povzame iz podatkov con (razsvetljava->faktorDnevneSvetlobe).
+    // Če se vrednosti po conah razlikujejo, se izpiše razpon.
+    $fdsCone = [];
+    foreach ($cone as $cona) {
+        if (isset($cona->razsvetljava->faktorDnevneSvetlobe)) {
+            $fdsCone[] = round((float)$cona->razsvetljava->faktorDnevneSvetlobe * 100, 1);
+        }
+    }
+    $fdsCone = array_unique($fdsCone);
+
+    $fdsNacrtovano = '';
+    if (count($fdsCone) == 1) {
+        $fdsNacrtovano = $this->numFormat(reset($fdsCone), 1);
+    } elseif (count($fdsCone) > 1) {
+        $fdsNacrtovano = $this->numFormat(min($fdsCone), 1) . ' - ' . $this->numFormat(max($fdsCone), 1);
+    }
 ?>
 <table border="1" cellpadding="3" width="100%">
     <thead>
@@ -338,7 +353,7 @@
         <td class="w-5 center"><span style="border: solid 1px black; display: inline-block; width: 18px;">&#10003;</span></td>
         <td class="w-55">načrtovano</td>
         <td class="w-20 right">FDS<sub>T</sub> (%)</td>
-        <td class="w-20 center"><?= $this->numFormat($cone[0]->razsvetljava->faktorDnevneSvetlobe * 100, 1) ?></td>
+        <td class="w-20 center"><?= $fdsNacrtovano ?></td>
     </tr>
     <tr>
         <td class="w-5 center"><span style="border: solid 1px black; display: inline-block; width: 18px;">&nbsp;</span></td>

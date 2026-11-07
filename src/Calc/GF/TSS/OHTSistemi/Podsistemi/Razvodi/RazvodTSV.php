@@ -184,15 +184,15 @@ class RazvodTSV extends Razvod
                 $stUr = $stDni * 24;
 
                 // ew,d,aux - faktor rabe električne energije črpalke
-                // enačba (147)
+                // enačba (147): pri TSV črpalka deluje s konstantno obremenitvijo (β = 1), zato velja
+                // Cp1 + Cp2 (1,13 z regulacijo, 1,19 brez); faktor f_e se upošteva pri energiji (enačba 140).
+                // Enako računa Excel (list W: fe * 1,13 oz. fe * 1,19).
                 if (!empty($this->crpalka->regulacija)) {
                     $Cp = ['Cp1' => 0.5, 'Cp2' => 0.63];
                 } else {
                     $Cp = ['Cp1' => 0.25, 'Cp2' => 0.94];
                 }
-                $faktorRabeEnergije = $fe_crpalke * $Cp['Cp1'] + $Cp['Cp2'];
-                // TODO: Napaka v excelu???
-                $faktorRabeEnergije = empty($this->crpalka->regulacija) ? 1.19 : 1.13;
+                $faktorRabeEnergije = $Cp['Cp1'] + $Cp['Cp2'];
 
                 ////////////////////////////////////////////////////////////////////////////////////////////////////////
                 // W_w,d,hydr - potrebna hidravlična energija
@@ -284,7 +284,8 @@ class RazvodTSV extends Razvod
         // Δp_App – tlačni padec na generatorju toplote [kPa]
         //      sistem s hranilnikom: ΔpApp = 1 kPa
         //      pretočni sistem: ΔpApp = 15 kPa
-        // TODO:
+        // (Excel 15 kPa uporabi samo za "Pretočni grelnik TSV"; takega generatorja v modelu ni,
+        // zato velja vrednost za sistem s hranilnikom)
         $deltaP_App = 1;
 
         // tlačni padec generatorja toplote

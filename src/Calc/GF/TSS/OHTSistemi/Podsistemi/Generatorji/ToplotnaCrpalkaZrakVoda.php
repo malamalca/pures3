@@ -221,19 +221,26 @@ class ToplotnaCrpalkaZrakVoda extends Generator
         $namen = $params['namen'] ?? 'ogrevanje';
         $rezimRazvoda = $sistem->{$namen}->rezim;
 
-        foreach (self::REZIMI as $ix => $rezim) {
+        $rezimi = self::REZIMI;
+
+        // za ogrevanje ne upoštevamo režima 20°
+        if ($namen != 'tsv') {
+            unset($rezimi[4]);
+        }
+
+        foreach ($rezimi as $ix => $rezim) {
             $dejanskaMoc[$rezim] = self::RELATIVNA_MOC[$rezimRazvoda->temperaturaPonora()][$ix] * $this->nazivnaMoc;
         }
 
         foreach (array_keys(Calc::MESECI) as $mesec) {
             $sumUr = 0;
-            foreach (self::REZIMI as $rezim) {
+            foreach ($rezimi as $rezim) {
                 $sumUr += self::TRAJANJE[$this->podnebje][$rezim][$mesec];
             }
 
             // razdelitev mesečnih vnešenih izgub na posamezne režime
             $delovanjeUr = 0;
-            foreach (self::REZIMI as $rezim) {
+            foreach ($rezimi as $rezim) {
                 $trajanjeUr = self::TRAJANJE[$this->podnebje][$rezim][$mesec];
                 $potrebnaEnergija[$mesec][$rezim] = $vneseneIzgube[$mesec] * $trajanjeUr / $sumUr;
                 $delovanjeUr += $potrebnaEnergija[$mesec][$rezim] / $dejanskaMoc[$rezim];

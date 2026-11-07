@@ -176,10 +176,6 @@ abstract class RazvodOgrevanje extends Razvod
             $fe_crpalke = $this->izracunFaktorjaRabeEnergijeCrpalke($hidravlicnaMoc);
             $this->crpalka->moc = $this->crpalka->moc ?? $hidravlicnaMoc;
 
-            // možnosti sta elektrika in toplota
-            // TODO:
-            // $this->navlazevanjeZraka = $this->navlazevanjeZraka ?? 'elektrika';
-
             // f_sch - korekcijski faktor za hidravlično omrežje [-]
             //      za dvocevni sistem: fsch = 1
             //      za enocevni sistem: fsch = 8,6⋅m + 0,7
@@ -189,7 +185,8 @@ abstract class RazvodOgrevanje extends Razvod
             // korekcijski faktor za hidravlično uravnoteženje [-]
             //      za hidravlično uravnotežene sisteme: 1
             //      za hidravlično neuravnotežene sisteme: 1,1
-            // TODO:
+            // Excel (list H) tega faktorja ne uporablja, zato ostaja 1; neuravnoteženost se upošteva
+            // pri Δθ_hydr končnih prenosnikov.
             $f_abgl = 1;
 
             foreach (array_keys(Calc::MESECI) as $mesec) {
@@ -234,7 +231,8 @@ abstract class RazvodOgrevanje extends Razvod
                         $this->potrebnaElektricnaEnergija[$namen][$mesec] =
                             $potrebnaHidravlicnaEnergija * $faktorRabeEnergije;
 
-                        // TODO: kaj pa za sisteme s prekinitvijo
+                        // Sistemi s prekinitvijo: Excel (list H, BW204) faktor uporabi samo, če je vklopljeno
+                        // delovanje s prekinitvami (privzeto ne); model prekinitev nima, zato ni upoštevano.
                         // za prekinitev ogrevanja je korekturni faktor 1
                         //$korekturniFaktorPriZnizanju = 0.6;
                         // mesečno število ur ogrevanja

@@ -862,7 +862,9 @@ class Cona
                 $cona->infiltracija->lega = $this->infiltracija->lega->value;
                 $cona->infiltracija->zavetrovanost = $this->infiltracija->zavetrovanost->value;
             } elseif ($prop->getName() == 'uravnavanjeVlage') {
-                //TODO:
+                if (isset($this->uravnavanjeVlage)) {
+                    $cona->uravnavanjeVlage = $this->uravnavanjeVlage;
+                }
             } else {
                 if ($prop->isInitialized($this)) {
                     $cona->{$prop->getName()} = $prop->getValue($this);
