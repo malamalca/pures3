@@ -438,4 +438,52 @@ class App
 
         return $result;
     }
+
+    /**
+     * Pretvori naziv elaborata v del imena datoteke, npr. "Hiša Mojca" v "HišaMojca"
+     *
+     * Vsi znaki, ki niso črke ali številke, veljajo za ločila med besedami,
+     * besede pa se združijo z veliko začetnico. Naziv, zapisan samo z velikimi
+     * črkami, se prej pretvori v male črke.
+     *
+     * @param string|null $naziv Naziv elaborata oziroma projekta
+     * @param int $maxLength Največje število znakov vrnjenega niza
+     * @return string
+     */
+    public static function nazivVImeDatoteke(?string $naziv, int $maxLength = 60): string
+    {
+        if ($naziv === null || trim($naziv) === '') {
+            return '';
+        }
+
+        $besede = preg_split('/[^\p{L}\p{N}]+/u', $naziv, -1, PREG_SPLIT_NO_EMPTY);
+        if (empty($besede)) {
+            return '';
+        }
+
+        $vseVelike = mb_strtoupper($naziv) === $naziv;
+
+        $ime = '';
+        foreach ($besede as $beseda) {
+            if ($vseVelike) {
+                $beseda = mb_strtolower($beseda);
+            }
+            $beseda = mb_strtoupper(mb_substr($beseda, 0, 1)) . mb_substr($beseda, 1);
+
+            if (mb_strlen($ime) + mb_strlen($beseda) > $maxLength) {
+                break;
+            }
+            $ime .= $beseda;
+        }
+
+        if ($ime === '') {
+            $ime = mb_substr(
+                mb_strtoupper(mb_substr($besede[0], 0, 1)) . mb_substr($besede[0], 1),
+                0,
+                $maxLength
+            );
+        }
+
+        return $ime;
+    }
 }

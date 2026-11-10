@@ -248,6 +248,10 @@ class PdfIzvoz extends Command
             $pdf->newPage((string)$view->render('TSS', 'fotovoltaika'));
         }
 
+        /** @var \stdClass|null $splosniPodatki */
+        $splosniPodatki = $view->get('splosniPodatki');
+        $imeElaborata = App::nazivVImeDatoteke($splosniPodatki->stavba->naziv ?? null);
+
         $pdfFolder = App::getProjectFolder('Pures', $projectId, 'pdf');
         if (!is_dir($pdfFolder)) {
             mkdir($pdfFolder, 0777, true);
@@ -258,7 +262,7 @@ class PdfIzvoz extends Command
         $view->set('sistemi', $vsiSistemi);
         $pdf->newPage((string)$view->render('Projekti', 'snes'));
 
-        $pdf->saveAs($pdfFolder . 'PuresElaborat.pdf');
+        $pdf->saveAs($pdfFolder . 'PuresElaborat' . $imeElaborata . '.pdf');
     }
 
     /**
@@ -281,11 +285,15 @@ class PdfIzvoz extends Command
         $pdf->newPage((string)$podrocjeGf);
         $pdf->newPage((string)$podrocjeSnes);
 
+        /** @var \stdClass|null $splosniPodatki */
+        $splosniPodatki = $view->get('splosniPodatki');
+        $imeElaborata = App::nazivVImeDatoteke($splosniPodatki->stavba->naziv ?? null);
+
         $pdfFolder = App::getProjectFolder('Pures', $projectId, 'pdf');
         if (!is_dir($pdfFolder)) {
             mkdir($pdfFolder, 0777, true);
         }
 
-        $pdf->saveAs($pdfFolder . 'PuresIzkaz.pdf');
+        $pdf->saveAs($pdfFolder . 'PuresIzkaz' . $imeElaborata . '.pdf');
     }
 }

@@ -106,12 +106,16 @@ class PdfIzvoz extends Command
             }
         }
 
+        /** @var \stdClass|null $splosniPodatki */
+        $splosniPodatki = $view->get('splosniPodatki');
+        $imeElaborata = App::nazivVImeDatoteke($splosniPodatki->stavba->naziv ?? null);
+
         $pdfFolder = App::getProjectFolder('Hrup', $projectId, 'pdf');
         if (!is_dir($pdfFolder)) {
             mkdir($pdfFolder, 0777, true);
         }
 
-        $pdf->saveAs($pdfFolder . 'HrupElaborat.pdf');
+        $pdf->saveAs($pdfFolder . 'HrupElaborat' . $imeElaborata . '.pdf');
     }
 
     /**
@@ -128,11 +132,15 @@ class PdfIzvoz extends Command
 
         $pdf->newPage((string)$view->render('Projekti', 'izkaz'));
 
+        /** @var \stdClass|null $splosniPodatki */
+        $splosniPodatki = $view->get('splosniPodatki');
+        $imeElaborata = App::nazivVImeDatoteke($splosniPodatki->stavba->naziv ?? null);
+
         $pdfFolder = App::getProjectFolder('Hrup', $projectId, 'pdf');
         if (!is_dir($pdfFolder)) {
             mkdir($pdfFolder, 0777, true);
         }
 
-        $pdf->saveAs($pdfFolder . 'HrupIzkaz.pdf');
+        $pdf->saveAs($pdfFolder . 'HrupIzkaz' . $imeElaborata . '.pdf');
     }
 }
