@@ -33,6 +33,28 @@
                 "title": "Vrsta krmiljenja sistema",
                 "description": "Faktor sistema krmiljenja F<sub>c</sub>: ročni vklop 1,0; časovnik 0,95; centralna regulacija 0,85; lokalna regulacija 0,65. Privzeta vrednost je ročni vklop."
             },
+            "urNaDan": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 24,
+                "title": "Število ur delovanja na dan [h/dan]",
+                "description": "Število ur delovanja t<sub>V,m</sub> po projektni dokumentaciji (TSG-1-004, točka 8.3.2.1 (2)). Za stanovanjske stavbe se predpostavi 24. Privzeta vrednost je 24."
+            },
+            "dniNaTeden": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 7,
+                "title": "Število dni delovanja na teden [dni/teden]",
+                "description": "Upošteva se skupaj z \"urNaDan\". Privzeta vrednost je 7."
+            },
+            "urMesecno": {
+                "type": "array",
+                "items": {"type": "number", "minimum": 0},
+                "minItems": 12,
+                "maxItems": 12,
+                "title": "Število ur delovanja po mesecih t<sub>V,m</sub> [h]",
+                "description": "Neposreden vnos ur delovanja za vsak mesec (januar–december). Ima prednost pred \"urNaDan\" in \"dniNaTeden\"."
+            },
             "mocSenzorjev": {
                 "type": "number",
                 "minimum": 0,

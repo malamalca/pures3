@@ -167,6 +167,8 @@
                 "properties": {
                     "steviloOseb": {"type": "number", "description": "Število oseb/uporabnikov cone n<sub>os</sub> [-]"},
                     "dnevnaKolicina": {"type": "number", "description": "Dnevna količina tople sanitarne vode po osebi V<sub>W,os,d</sub> [lit/d]"},
+                    "projektnaDnevnaKolicina": {"type": "number", "minimum": 0, "description": "Projektna dnevna količina TSV za celo cono V<sub>W,d</sub> [lit/d]. Kadar je podana, povozi normativ TSG-1-004 (tabela 8.11.1) za vse klasifikacije con."},
+                    "dniUporabeNaTeden": {"type": "number", "minimum": 0, "maximum": 7, "description": "Število dni uporabe TSV na teden (npr. 5 delovnih dni). Upošteva se samo s projektnaDnevnaKolicina. Privzeta vrednost je 7."},
                     "toplaVodaT": {"type": "number", "description": "Temperatura TSV na iztočnem mestu θ<sub>w,h</sub> °C."},
                     "hladnaVodaT": {"type": "number", "description": "Temperatura hladne vodovodne vode na vstopu v stavbo θ<sub>w,h</sub> °C."}
                 }

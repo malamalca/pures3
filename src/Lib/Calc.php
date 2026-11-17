@@ -23,6 +23,34 @@ class Calc
         //4000, 5000,
     ];
 
+    /**
+     * Terce za spektralni račun (EN 12354-1, EN 12354-5): 50 Hz do 5000 Hz,
+     * da so pokrite vse tri terce oktav 63 Hz do 4000 Hz.
+     * Vrednotenje (Rw, C, Ctr) ostane na FREKVENCE_TERCE (100 Hz do 3150 Hz).
+     */
+    public const FREKVENCE_TERCE_RAZSIRJENE = [
+        50, 63, 80,
+        100, 125, 160,
+        200, 250, 315,
+        400, 500, 630,
+        800, 1000, 1250,
+        1600, 2000, 2500,
+        3150, 4000, 5000,
+    ];
+
+    /**
+     * Oktave 63 Hz do 4000 Hz in terce, ki jih sestavljajo
+     */
+    public const OKTAVE_TERCE = [
+        63 => [50, 63, 80],
+        125 => [100, 125, 160],
+        250 => [200, 250, 315],
+        500 => [400, 500, 630],
+        1000 => [800, 1000, 1250],
+        2000 => [1600, 2000, 2500],
+        4000 => [3150, 4000, 5000],
+    ];
+
     public const RF = [
         //null, null, null,
         33, 36, 39,
@@ -143,9 +171,90 @@ class Calc
     }
 
     /**
+     * Iz izolirnosti po tercah izračuna izolirnost po oktavah:
+     * R_okt = -10 log(1/3 * vsota 10^(-R_terca/10)).
+     * Oktava, pri kateri manjka katera od treh terc, se izpusti (vrednost se ne ugiba).
+     *
+     * @param array<int|string, mixed> $R Izolirnost po tercah (ključ je frekvenca)
+     * @return array<int, float>
+     */
+    public static function oktavniSpekter(array $R): array
+    {
+        $oktave = [];
+        foreach (self::OKTAVE_TERCE as $oktava => $terce) {
+            $tau = 0;
+            foreach ($terce as $terca) {
+                if (!isset($R[$terca]) || !is_numeric($R[$terca])) {
+                    continue 2;
+                }
+                $tau += pow(10, -(float)$R[$terca] / 10);
+            }
+            $oktave[$oktava] = round(-10 * log10($tau / count($terce)), 1);
+        }
+
+        return $oktave;
+    }
+
+    /**
+     * Pretvori vneseni spekter (objekt ali polje s ključi frekvenc terc) v polje
+     * frekvenca => vrednost, urejeno po frekvenci. Ključ, ki ni terca med 50 Hz
+     * in 5000 Hz, ali nenumerična vrednost vrne null.
+     *
+     * @param mixed $spekter Spekter, npr. {"100": 2.1, "125": 3.0, ...}
+     * @return array<int, float>|null
+     */
+    public static function spekterTerc(mixed $spekter): ?array
+    {
+        if (!is_array($spekter) && !is_object($spekter)) {
+            return null;
+        }
+        $ret = [];
+        foreach ((array)$spekter as $fq => $vrednost) {
+            if (!in_array((int)$fq, self::FREKVENCE_TERCE_RAZSIRJENE) || !is_numeric($vrednost)) {
+                return null;
+            }
+            $ret[(int)$fq] = (float)$vrednost;
+        }
+        if ($ret === []) {
+            return null;
+        }
+        ksort($ret);
+
+        return $ret;
+    }
+
+    /**
+     * Vrednosti R na tercah vrednotenja po EN ISO 717-1 (100 Hz do 3150 Hz), v vrstnem redu FREKVENCE_TERCE.
+     * R je spekter s ključi frekvenc (lahko širši, npr. 50 Hz do 5000 Hz) ali seznam 16 vrednosti po vrsti.
+     * Če katera od terc vrednotenja manjka, vrne null.
+     *
+     * @param array<int|string, mixed> $R Izolirnost po frekvencah
+     * @return array<int, float>|null
+     */
+    public static function terceVrednotenja(array $R): ?array
+    {
+        if (array_is_list($R)) {
+            if (count($R) != count(self::FREKVENCE_TERCE)) {
+                return null;
+            }
+            $R = array_combine(self::FREKVENCE_TERCE, $R);
+        }
+
+        $ret = [];
+        foreach (self::FREKVENCE_TERCE as $fq) {
+            if (!isset($R[$fq]) || !is_numeric($R[$fq])) {
+                return null;
+            }
+            $ret[] = (float)$R[$fq];
+        }
+
+        return $ret;
+    }
+
+    /**
      * Iz izolativnosti po frekvencah izračuna enoštevilčno izolativnost
      *
-     * @param array $R Izolativnost po frekvencah
+     * @param array $R Izolativnost po frekvencah (ključi frekvenc; vrednotijo se terce 100 Hz do 3150 Hz)
      * @return int
      */
     // phpcs:ignore
@@ -155,12 +264,11 @@ class Calc
             return $R[500];
         }
 
-        if (count($R) == 16) {
+        $R = self::terceVrednotenja($R);
+        if ($R !== null) {
             // 717-1
             $shift = -40;
             $shiftSum = 0;
-
-            $R = array_values($R);
 
             while (($shift < 40) && ($shiftSum < 32)) {
                 $shiftSum = 0;
@@ -197,9 +305,9 @@ class Calc
 
             return $C;
         }
-        if (count($R) == 16) {
+        $R = self::terceVrednotenja($R);
+        if ($R !== null) {
             $sumTau = 0;
-            $R = array_values($R);
 
             foreach (self::FREKVENCE_TERCE as $ix => $fq) {
                 $sumTau += pow(10, (-self::SPQ_C[$ix] - $R[$ix]) / 10);
@@ -234,9 +342,9 @@ class Calc
 
             return $Ctr;
         }
-        if (count($R) == 16) {
+        $R = self::terceVrednotenja($R);
+        if ($R !== null) {
             $sumTau = 0;
-            $R = array_values($R);
 
             foreach (self::FREKVENCE_TERCE as $ix => $fq) {
                 $sumTau += pow(10, (-self::SPQ_CTR[$ix] - $R[$ix]) / 10);

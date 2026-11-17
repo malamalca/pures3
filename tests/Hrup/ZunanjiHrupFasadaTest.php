@@ -3,7 +3,10 @@ declare(strict_types=1);
 
 namespace App\Test\Hrup;
 
+use App\Calc\Hrup\Elementi\Konstrukcija;
 use App\Calc\Hrup\ZunanjiHrup\Fasada;
+use App\Calc\Hrup\ZunanjiHrup\Prostor;
+use App\Lib\Calc;
 use PHPUnit\Framework\TestCase;
 
 class ZunanjiHrupFasadaTest extends TestCase
@@ -171,5 +174,189 @@ class ZunanjiHrupFasadaTest extends TestCase
 
         $tau = 6 / 11 * pow(10, -51 / 10) + 5 / 11 * pow(10, -29 / 10);
         $this->assertEqualsWithDelta(-10 * log10($tau), $fasada->Rw, 0.0001);
+    }
+
+    /**
+     * Stena s spektrom 50 Hz do 5000 Hz (zahteven izračun iz materiala) in okno z [500 => Rw]:
+     * fasada se sešteva le na tercah vrednotenja 100 Hz do 3150 Hz, rezultat je enak kot
+     * pri steni, podani samo s temi 16 tercami.
+     *
+     * @return void
+     */
+    public function testStenaSSirsimSpektrom(): void
+    {
+        $stena = [
+            'id' => 'stena', 'naziv' => 'Stena', 'zahtevnost' => 'zahtevna', 'povrsinskaMasa' => 460,
+            'lastnosti' => ['gostota' => 2300, 'debelina' => 0.2, 'hitrostLongitudinalnihValov' => 3500,
+                'faktorNotranjegaDusenja' => 0.006],
+        ];
+        $siroka = $this->fasadaZSteno($stena);
+        $Rstene = $this->izracunanaKonstrukcija($stena)->R;
+        $this->assertCount(21, $Rstene);
+
+        $terce = ['id' => 'stena', 'naziv' => 'Stena', 'povrsinskaMasa' => 460,
+            'R' => Calc::terceVrednotenja($Rstene)];
+        $ozka = $this->fasadaZSteno($terce);
+
+        $this->assertSame(Calc::FREKVENCE_TERCE, array_keys($siroka->R));
+        $this->assertEquals($ozka->R, $siroka->R);
+        $this->assertEquals($ozka->Rw, $siroka->Rw);
+        $this->assertGreaterThan(0, $siroka->Rw);
+    }
+
+    /**
+     * Podroben model (SIST EN 12354-3, 4.2): tau se sešteva po tercah brez prilagoditvenih faktorjev,
+     * Rw, C in Ctr fasade so iz spektra.
+     *
+     * @return void
+     */
+    public function testPodrobenModelFasade(): void
+    {
+        $stena = array_combine(Calc::FREKVENCE_TERCE, [40, 41, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 65, 66]);
+        $okno = array_combine(Calc::FREKVENCE_TERCE, [25, 25, 22, 14, 15, 23, 27, 33, 39, 43, 45, 47, 48, 45, 45, 40]);
+        $fasada = $this->fasadaPodrobna($stena, $okno);
+
+        $this->assertSame('podroben', $fasada->model);
+        $this->assertSame(Calc::FREKVENCE_TERCE, array_keys($fasada->R));
+        foreach (Calc::FREKVENCE_TERCE as $fq) {
+            $tau = 6 / 8 * pow(10, -$stena[$fq] / 10) + 2 / 8 * pow(10, -$okno[$fq] / 10);
+            $this->assertEqualsWithDelta(-10 * log10($tau), $fasada->R[$fq], 1e-9);
+        }
+        $this->assertEquals(Calc::Rw($fasada->R), $fasada->Rw);
+        $this->assertEquals(Calc::C($fasada->R), $fasada->C);
+        $this->assertEquals(Calc::Ctr($fasada->R), $fasada->Ctr);
+    }
+
+    /**
+     * Podroben model brez spektra elementa ne ugiba: izračun se ustavi z napako.
+     *
+     * @return void
+     */
+    public function testPodrobenModelBrezSpektra(): void
+    {
+        $okno = array_combine(Calc::FREKVENCE_TERCE, array_fill(0, 16, 30));
+
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('nima izolirnosti po tercah');
+        $this->fasadaPodrobna([500 => 57], $okno);
+    }
+
+    /**
+     * Podroben model prostora: R'(f) = R_fasade(f) - 10 log(Sf/Af); Rw prostora = Rw(spekter) + Ctr
+     * (vpliv prometa).
+     *
+     * @return void
+     */
+    public function testPodrobenModelProstora(): void
+    {
+        $stena = array_combine(Calc::FREKVENCE_TERCE, [40, 41, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 65, 66]);
+        $okno = array_combine(Calc::FREKVENCE_TERCE, [25, 25, 22, 14, 15, 23, 27, 33, 39, 43, 45, 47, 48, 45, 45, 40]);
+
+        $prostor = new Prostor($this->elementiPodrobno($stena, $okno), (object)[
+            'id' => 'P.1', 'naziv' => 'Soba', 'prostornina' => 37.2, 'odmevniCas' => 0.5,
+            'Lzunaj' => 60, 'Lmax' => 35, 'model' => 'podroben',
+            'fasade' => [$this->fasadaConfig()],
+        ]);
+        $prostor->analiza();
+
+        $fasada = $prostor->fasade[0];
+        $Af = 0.163 * 37.2 / 0.5;
+        foreach (Calc::FREKVENCE_TERCE as $fq) {
+            $this->assertEqualsWithDelta($fasada->R[$fq] - 10 * log10(8 / $Af), $prostor->R[$fq], 1e-9);
+        }
+        $this->assertEquals(Calc::Rw($prostor->R), $prostor->RwSpekter);
+        $this->assertSame('Ctr', $prostor->prilagoditveniFaktor);
+        $this->assertEqualsWithDelta($prostor->RwSpekter + $prostor->Ctr, $prostor->Rw, 1e-9);
+    }
+
+    /**
+     * Fasada (podroben model) s steno 6 m² in oknom 2 m², vpliv prometa
+     *
+     * @param array $stena R stene
+     * @param array $okno R okna
+     * @return \App\Calc\Hrup\ZunanjiHrup\Fasada
+     */
+    private function fasadaPodrobna(array $stena, array $okno): Fasada
+    {
+        return new Fasada($this->elementiPodrobno($stena, $okno), $this->fasadaConfig(), ['model' => 'podroben']);
+    }
+
+    /**
+     * Knjižnica elementov s podanima spektroma stene in okna
+     *
+     * @param array $stena R stene
+     * @param array $okno R okna
+     * @return \stdClass
+     */
+    private function elementiPodrobno(array $stena, array $okno): \stdClass
+    {
+        $elementiLib = new \stdClass();
+        $elementiLib->konstrukcije = [json_decode((string)json_encode([
+            'id' => 'stena', 'naziv' => 'Stena', 'povrsinskaMasa' => 400, 'Rw' => Calc::Rw($stena), 'R' => $stena,
+        ]))];
+        $elementiLib->oknaVrata = [json_decode((string)json_encode([
+            'id' => 'okno', 'naziv' => 'Okno', 'vrsta' => 'okno', 'Rw' => Calc::Rw($okno), 'R' => array_values($okno),
+            'C' => -1, 'Ctr' => -4, 'dR' => 0,
+        ]))];
+        $elementiLib->maliElementi = [];
+
+        return $elementiLib;
+    }
+
+    /**
+     * Konfiguracija fasade: stena 6 m², okno 2 m², ravna, vpliv prometa, dL_fs = 0
+     *
+     * @return \stdClass
+     */
+    private function fasadaConfig(): \stdClass
+    {
+        return (object)[
+            'vplivPrometa' => true,
+            'deltaL_fasada' => 0,
+            'oblikaFasade' => 'ravna',
+            'konstrukcije' => [(object)['idKonstrukcije' => 'stena', 'povrsina' => 6.0, 'stevilo' => 1]],
+            'oknaVrata' => [(object)['idOknaVrata' => 'okno', 'povrsina' => 2.0, 'stevilo' => 1]],
+        ];
+    }
+
+    /**
+     * Izračunana konstrukcija, kot jo jedro izvozi v knjižnico konstrukcij za zunanji hrup
+     *
+     * @param array $config Vhod konstrukcije
+     * @return \App\Calc\Hrup\Elementi\Konstrukcija
+     */
+    private function izracunanaKonstrukcija(array $config): Konstrukcija
+    {
+        $konstrukcija = new Konstrukcija(json_decode((string)json_encode($config)));
+        $konstrukcija->analiza();
+
+        return $konstrukcija;
+    }
+
+    /**
+     * Fasada z eno steno (izračunana konstrukcija v knjižnici) in enim oknom z [500 => 33].
+     *
+     * @param array $stena Vhod konstrukcije stene
+     * @return \App\Calc\Hrup\ZunanjiHrup\Fasada
+     */
+    private function fasadaZSteno(array $stena): Fasada
+    {
+        $elementiLib = new \stdClass();
+        $elementiLib->konstrukcije = [
+            json_decode((string)json_encode($this->izracunanaKonstrukcija($stena)->export())),
+        ];
+        $elementiLib->oknaVrata = json_decode(
+            '[{"id":"okno","naziv":"Okno","vrsta":"okno","Rw":33,"R":{"500":33},"C":-1,"Ctr":-4,"dR":0}]'
+        );
+        $elementiLib->maliElementi = [];
+
+        $config = new \stdClass();
+        $config->vplivPrometa = true;
+        $config->deltaL_fasada = 0;
+        $config->oblikaFasade = 'ravna';
+        $config->konstrukcije = [(object)['idKonstrukcije' => 'stena', 'povrsina' => 6.0, 'stevilo' => 1]];
+        $config->oknaVrata = [(object)['idOknaVrata' => 'okno', 'povrsina' => 2.0, 'stevilo' => 1]];
+
+        return new Fasada($elementiLib, $config);
     }
 }

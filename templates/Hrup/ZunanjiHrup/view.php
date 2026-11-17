@@ -1,6 +1,47 @@
 <?php
     use App\Core\App;
     use App\Lib\Calc;
+    use App\Lib\Charts\Chart;
+
+    $podroben = ($prostor->model ?? 'poenostavljen') == 'podroben';
+
+    // Spekter po tercah: navpična tabela (frekvenca, vrednost), desno od nje graf enake višine
+    // z referenčno krivuljo SIST EN ISO 717-1, premaknjeno na ovrednoteno vrednost Rw.
+    // Višina vrstic je določena v elementih (ne v CSS), da je enaka na spletu in v PDF.
+    $spekterZGrafom = function ($spekter, float $Rw, string $oznaka): string {
+        $R = json_decode((string)json_encode($spekter), true);
+        $visinaVrstice = 16;
+        $celica = 'style="height: ' . $visinaVrstice . 'px; line-height: ' . $visinaVrstice . 'px; ' .
+            'padding: 0 6px; font-size: 11px;"';
+
+        $tabela = '<table border="1"><tr>' .
+            '<th class="center nowrap" ' . $celica . '>f [Hz]</th>' .
+            '<th class="center nowrap" ' . $celica . '>' . $oznaka . '</th></tr>';
+        foreach ($R as $fq => $vrednost) {
+            $tabela .= '<tr><td class="right" ' . $celica . '>' . $fq . '</td>' .
+                '<td class="center" ' . $celica . '>' . $this->numFormat($vrednost, 0) . '</td></tr>';
+        }
+        $tabela .= '</table>';
+
+        $graf = '';
+        $terce = Calc::terceVrednotenja($R);
+        if ($terce !== null) {
+            $referencna = array_map(fn($ref) => $ref + $Rw - Calc::RF[7], Calc::RF);
+            $png = (new Chart(
+                ['series' => [$referencna, $terce], 'category' => Calc::FREKVENCE_TERCE],
+                ['equalSpacing' => true, 'seriesColor' => ['808080', 'ff00a0'], 'seriesThickness' => [5, 9]]
+            ))->draw();
+            // vrstice z vmesnimi robovi (1 px): (n + 1) vrstic in n + 2 robov
+            $visina = (count($R) + 1) * $visinaVrstice + count($R) + 2;
+            $graf = '<img src="data:image/png;base64,' . base64_encode($png) . '" ' .
+                'style="height: ' . $visina . 'px; width: auto; display: block;"/>';
+        }
+
+        return '<table><tr>' .
+            '<td style="vertical-align: top; padding: 0;">' . $tabela . '</td>' .
+            '<td style="vertical-align: top; padding: 0 0 0 12px;">' . $graf . '</td>' .
+            '</tr></table>';
+    };
 ?>
 <p class="actions">
     <a class="button" href="<?= App::url('/hrup/projekti/view/' . $projectId) ?>">&larr; Nazaj</a>
@@ -44,6 +85,15 @@
         <td class="w-20">Nivo zunanjega hrupa:</td>
         <td class="w-10 right strong">L<sub>zunaj, 2m</sub>=</td>
         <td colspan="2" class="left strong"><?= h($prostor->Lzunaj) ?> dBA</td>
+    </tr>
+    <tr>
+        <td class="w-20">Model izračuna:</td>
+        <td class="w-10 right strong">&nbsp;</td>
+        <td colspan="2" class="left strong">
+            <?= $podroben ?
+                'podroben, po tercah (SIST EN 12354-3, 4.2; vrednotenje SIST EN ISO 717-1)' :
+                'poenostavljen' ?>
+        </td>
     </tr>
 </table>
 <?php
@@ -100,8 +150,8 @@
                                 + <?= h($dodatniSloj->naziv) ?>
                                 (
                                     m'=<?= $this->numFormat($dodatniSloj->povrsinskaMasa, 1) ?> kg/m²
-                                    <?php if ($dodatniSloj->vrsta == 'elasticen') echo ', s<sub>D</sub>=' . $this->numFormat($dodatniSloj->dinamicnaTogost, 1) . ' MN/m³'; ?>
-                                    <?php if ($dodatniSloj->vrsta == 'nepritrjen') echo ', d=' . $this->numFormat($dodatniSloj->sirinaMedprostora, 1) . ' m'; ?>
+                                    <?php if ($dodatniSloj->vrsta == 'elasticen' && isset($dodatniSloj->dinamicnaTogost)) echo ', s<sub>D</sub>=' . $this->numFormat($dodatniSloj->dinamicnaTogost, 1) . ' MN/m³'; ?>
+                                    <?php if ($dodatniSloj->vrsta == 'nepritrjen' && isset($dodatniSloj->sirinaMedprostora)) echo ', d=' . $this->numFormat($dodatniSloj->sirinaMedprostora, 1) . ' m'; ?>
                                 )
                             </div>
                         <?php
@@ -219,13 +269,33 @@
                 <tr>
                     <th class="center">&nbsp;</th>
                     <th class="right strong" colspan="7">Skupaj:</th>
-                    <th class="right strong">R<sub>w</sub> = </th>
-                    <th class="center strong"><?= $this->numFormat($fasada->Rw, 1) ?> dB</th>
+                    <th class="right strong">R<sub>w</sub><?= $podroben ? ' (C; C<sub>tr</sub>)' : '' ?> = </th>
+                    <th class="center strong nowrap">
+                        <?= $this->numFormat($fasada->Rw, $podroben ? 0 : 1) ?>
+                        <?= $podroben ?
+                            '(' . $this->numFormat($fasada->C, 0) . '; ' . $this->numFormat($fasada->Ctr, 0) . ')' :
+                            '' ?> dB
+                    </th>
                 </tr>
-            <table>
+            </table>
         </td>
     </tr>
 </table>
+<?php
+        if ($podroben) {
+?>
+<table width="100%">
+    <tr>
+        <td class="left">
+            Izolirnost fasade po tercah (z &Delta;L<sub>fs</sub>):
+            <span class="small">stolpec R<sub>p,w</sub>+C je pri podrobnem modelu informativen</span>
+        </td>
+    </tr>
+    <tr><td class="left"><?= $spekterZGrafom($fasada->R, $fasada->Rw, 'R [dB]') ?></td></tr>
+</table>
+<?php
+        }
+?>
 <?php
     }
 ?>
@@ -236,7 +306,7 @@
         <th class="strong">Z. št.:</th>
         <th class="center strong">Površina fasade<br />[m²]</th>
         <th class="center strong">Razmerje površin<br />S<sub>i</sub>/S<sub>f</sub></th>
-        <th class="center strong">Ocenjena izolirnost<br />R<sub>w</sub></th>
+        <th class="center strong">Ocenjena izolirnost<br />R<sub>w</sub><?= $podroben ? ' (C; C<sub>tr</sub>)' : '' ?></th>
     </tr>
 <?php
     $i = 1;
@@ -245,8 +315,14 @@
     <tr>
         <td>Fasada <?= $i ?></td>
         <td class="center"><?= $this->numFormat($fasada->povrsina) ?></td>
-        <td class="center"><?= $this->numFormat($fasada->povrsina / $prostor->Sf, 2) ?> 
-        <td class="center"><?= $this->numFormat($fasada->Rw, 1) ?> dB</td>
+        <td class="center"><?= $this->numFormat($fasada->povrsina / $prostor->Sf, 2) ?>
+        <td class="center">
+            <?php if ($podroben) { ?>
+            <?= $this->numFormat($fasada->Rw, 0) ?> (<?= $this->numFormat($fasada->C, 0) ?>; <?= $this->numFormat($fasada->Ctr, 0) ?>) dB
+            <?php } else { ?>
+            <?= $this->numFormat($fasada->Rw, 1) ?> dB
+            <?php } ?>
+        </td>
     </tr>
 <?php
         $i++;
@@ -255,10 +331,23 @@
     <tr>
         <th class="center">&nbsp;</th>
         <th class="right strong">Skupaj ovoj:</th>
-        <th class="right strong">R<sub>w</sub> = </th>
+        <th class="right strong">
+            R<sub>w</sub><?= $podroben ? ' + ' . ($prostor->prilagoditveniFaktor == 'Ctr' ? 'C<sub>tr</sub>' : 'C') : '' ?> =
+        </th>
         <th class="center strong"><?= $this->numFormat($prostor->Rw + 10 * log10($prostor->Sf / $prostor->Af) - $prostor->korekcijaBocnegaPrenosa, 1) ?> dB</th>
     </tr>
 </table>
+
+<?php
+    if ($podroben) {
+?>
+<table width="100%">
+    <tr><td class="left">Izolirnost prostora po tercah (R'(f) = R<sub>ovoj</sub>(f) - 10 log(S<sub>f</sub>/A<sub>f</sub>) + korekcija):</td></tr>
+    <tr><td class="left"><?= $spekterZGrafom($prostor->R, (float)$prostor->RwSpekter, 'R\' [dB]') ?></td></tr>
+</table>
+<?php
+    }
+?>
 
 <table width="100%" border="1">
     <tr class="title"><th colspan="4"><h3>Skupaj za prostor</h3></th></tr>
@@ -277,6 +366,25 @@
         <td class="right strong">&nbsp;</td>
         <td class="center strong"><?= $this->numFormat($prostor->korekcijaBocnegaPrenosa, 1) ?> dB</td>
     </tr>
+    <?php
+        if ($podroben) {
+    ?>
+    <tr>
+        <td class="right strong" colspan="2">Ovrednotena izolirnost (SIST EN ISO 717-1):</td>
+        <td class="right strong nowrap">R'<sub>w</sub> (C; C<sub>tr</sub>) = </td>
+        <td class="center strong nowrap">
+            <?= $this->numFormat($prostor->RwSpekter, 0) ?>
+            (<?= $this->numFormat($prostor->C, 0) ?>; <?= $this->numFormat($prostor->Ctr, 0) ?>) dB
+        </td>
+    </tr>
+    <tr>
+        <td class="right strong" colspan="2">Prilagoditveni faktor (<?= $prostor->prilagoditveniFaktor == 'Ctr' ? 'vpliv prometa' : 'brez vpliva prometa' ?>):</td>
+        <td class="right strong"><?= $prostor->prilagoditveniFaktor == 'Ctr' ? 'C<sub>tr</sub>' : 'C' ?> = </td>
+        <td class="center strong"><?= $this->numFormat($prostor->prilagoditveniFaktor == 'Ctr' ? $prostor->Ctr : $prostor->C, 0) ?> dB</td>
+    </tr>
+    <?php
+        }
+    ?>
     <tr>
         <td class="right strong" colspan="2">Skupaj:</td>
         <td class="right strong">R'<sub>s,w</sub> = </td>

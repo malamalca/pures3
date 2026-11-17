@@ -8,6 +8,7 @@ use App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\Konvektor;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\PecNaDrva;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\PloskovnoOgrevalo;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\Radiator;
+use App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\ToplozracniPrenosnik;
 
 class KoncniPrenosnikFactory
 {
@@ -27,6 +28,8 @@ class KoncniPrenosnikFactory
                 return new Konvektor($options);
             case 'ploskovnaOgrevala':
                 return new PloskovnoOgrevalo($options);
+            case 'toplozracniPrenosnik':
+                return new ToplozracniPrenosnik($options);
             case 'elektricnoOgrevalo':
                 return new ElektricnoOgrevalo($options);
             case 'pecNaDrva':

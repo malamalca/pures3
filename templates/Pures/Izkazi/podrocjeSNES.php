@@ -506,19 +506,22 @@
     </tr>
     <tr>
         <td colspan="3">oddana toplota, proizvedena v, na, ob stavbi ali njeni neposredni bližini Q<sub>exp,an</sub> (kWh/an)</td>
-        <td></td>
+        <td class="w-20 center"><?= $this->numFormat($stavba->skupnaOddanaToplota ?? 0, 0) ?></td>
     </tr>
     <tr>
         <td colspan="3">oddana električna energija, proizvedena v, na, ob stavbi ali njeni neposredni bližini E<sub>exp,el,an</sub> (kWh/an)</td>
         <td class="w-20 center"><?= $this->numFormat($stavba->skupnaOddanaElektricnaEnergija, 0) ?></td>
     </tr>
     <tr>
-        <td colspan="3">faktor ujemanja f<sub>match,m</sub></td>
-        <td class="w-20 center">1,0</td>
+        <td colspan="3">faktor ujemanja f<sub>match,m</sub> (povprečje mesečnih vrednosti)</td>
+        <td class="w-20 center"><?=
+            empty($stavba->skupnaProizvedenaElektricnaEnergija) ? '-' :
+                $this->numFormat($stavba->faktorUjemanja ?? 1, 2)
+        ?></td>
     </tr>
     <tr>
         <td colspan="3">faktor k<sub>exp</sub></td>
-        <td class="w-20 center">1,0</td>
+        <td class="w-20 center"><?= $this->numFormat($stavba->k_exp ?? 1, 2) ?></td>
     </tr>
 </table>
 <!-- NEW PAGE -->
@@ -534,7 +537,7 @@
     </tr>
     <tr>
         <td colspan="3">oddana toplota iz stavbe Q<sub>exp,an</sub> (kWh/an)</td>
-        <td class="w-20 center">0</td>
+        <td class="w-20 center"><?= $this->numFormat($stavba->skupnaOddanaToplota ?? 0, 0) ?></td>
     </tr>
     <tr>
         <td colspan="3">oddana električna energija iz stavbe E<sub>exp,el,an</sub> (kWh/an)</td>
@@ -594,6 +597,10 @@
     </tr>
 <?php
     } else {
+        // 6. odstavek 11. člena: pri prekoračitvi Q'H,nd,dov,kor,an nad 20 % kompenzacija z YH,nd ni
+        // dopustna, zato stavba ne ustreza ne glede na E'Ptot,kor,an (enako kot kazalniki.php)
+        $energijaUstreza = $stavba->dovoljenaKorigiranaSpecificnaPrimarnaEnergija >
+            $stavba->korigiranaSpecificnaPrimarnaEnergija && ($stavba->prekoracitevQHndDopustna ?? true);
 ?>
     <tr>
         <td colspan="3">dovoljena korigirana specifična potrebna skupna primarna energija za delovanje stavbe E'<sub>Ptot,kor,dov,an</sub> (kWh/m² an)</td>
@@ -602,11 +609,20 @@
     <tr>
         <td colspan="3">ustreza (DA/NE)</td>
         <td class="w-20 center">
-            <b class="<?= $stavba->dovoljenaKorigiranaSpecificnaPrimarnaEnergija > $stavba->korigiranaSpecificnaPrimarnaEnergija ? 'green' : 'red' ?>">
-            <?= $stavba->dovoljenaKorigiranaSpecificnaPrimarnaEnergija > $stavba->korigiranaSpecificnaPrimarnaEnergija ? 'DA' : 'NE' ?>
+            <b class="<?= $energijaUstreza ? 'green' : 'red' ?>">
+            <?= $energijaUstreza ? 'DA' : 'NE' ?>
             </b>
         </td>
     </tr>
+<?php
+        if (!($stavba->prekoracitevQHndDopustna ?? true)) {
+?>
+    <tr>
+        <td colspan="4"><?= $this->element('elements' . DS . 'opozoriloQHnd') ?></td>
+    </tr>
+<?php
+        }
+?>
 <?php
     }
 ?>

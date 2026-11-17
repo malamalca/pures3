@@ -25,9 +25,30 @@ class Konstrukcija
     //public float $hitrostLongitudinalnihValov = 0;
     //public float $faktorNotranjegaDusenja = 0;
 
+    /**
+     * Izolirnost osnovne konstrukcije: [500 => Rw] pri enoštevilčnem računu, sicer spekter po tercah
+     * (pri zahtevnem izračunu iz materiala 50 Hz do 5000 Hz). Rw, C in Ctr se vrednotijo na tercah
+     * 100 Hz do 3150 Hz (EN ISO 717-1).
+     */
     public array $R = [];
     public float $Rw = 0;
     public float $dR = 0;
+
+    /**
+     * Spektralni račun (samo kadar je R spekter po tercah):
+     * Roktave - osnovna konstrukcija po oktavah (63 Hz do 4000 Hz, kolikor terc je na voljo),
+     * dRspekter - skupno izboljšanje dodatnih slojev po tercah,
+     * RSkupaj, RoktaveSkupaj - konstrukcija z dodatnimi sloji po tercah in oktavah.
+     */
+    public array $Roktave = [];
+    public array $dRspekter = [];
+    public array $RSkupaj = [];
+    public array $RoktaveSkupaj = [];
+
+    /**
+     * Opozorila izračuna (npr. manjkajoč spekter dodatnega sloja)
+     */
+    public array $opozorila = [];
 
     public float $C = 0;
     public float $Ctr = 0;
@@ -83,9 +104,11 @@ class Konstrukcija
                         if (count($Rarr) == 1) {
                             $this->R[500] = $Rarr[500] ?? $Rarr[0];
                         }
-                        if (count($Rarr) == count(Calc::FREKVENCE_TERCE)) {
-                            foreach (Calc::FREKVENCE_TERCE as $i => $fq) {
-                                $this->R[$fq] = $Rarr[$fq] ?? $Rarr[$i];
+                        foreach ([Calc::FREKVENCE_TERCE, Calc::FREKVENCE_TERCE_RAZSIRJENE] as $frekvence) {
+                            if (count($Rarr) == count($frekvence)) {
+                                foreach ($frekvence as $i => $fq) {
+                                    $this->R[$fq] = $Rarr[$fq] ?? $Rarr[$i];
+                                }
                             }
                         }
                     }
@@ -113,6 +136,14 @@ class Konstrukcija
                         ) {
                             $configValue = (float)$EvalMath->e($configValue);
                         }
+                        // spektri s ključi frekvenc (npr. Roktave, RSkupaj) so po json_decode objekti
+                        $tip = $prop->getType();
+                        if (
+                            is_object($configValue) &&
+                            $tip instanceof \ReflectionNamedType && $tip->getName() == 'array'
+                        ) {
+                            $configValue = (array)json_decode((string)json_encode($configValue), true);
+                        }
                         $this->{$prop->getName()} = $configValue;
                     }
             }
@@ -134,7 +165,12 @@ class Konstrukcija
 
         if (empty($this->Rw)) {
             if (empty($this->R)) {
-                $this->R = $this->tipKonstrukcije->R($this->povrsinskaMasa, $this->lastnosti);
+                // spekter iz materiala 50 Hz do 5000 Hz; vrednotenje (Rw, C, Ctr) le na 100 Hz do 3150 Hz
+                $this->R = $this->tipKonstrukcije->R(
+                    $this->povrsinskaMasa,
+                    $this->lastnosti,
+                    Calc::FREKVENCE_TERCE_RAZSIRJENE
+                );
             }
             $this->Rw = $this->tipKonstrukcije->Rw($this->povrsinskaMasa, $this->R);
         } else {
@@ -142,6 +178,7 @@ class Konstrukcija
                 $this->R = [500 => $this->Rw];
             }
         }
+        $this->Roktave = Calc::oktavniSpekter($this->R);
         if (empty($this->C)) {
             $this->C = $this->tipKonstrukcije->C($this->povrsinskaMasa, $this->R);
         }
@@ -154,7 +191,14 @@ class Konstrukcija
         }
 
         // dodatni sloji
+        $spektralnoIzboljsanje = $this->imaTercniSpekter($this->R);
         foreach ($this->dodatniSloji as $dodatniSloj) {
+            /** @var \stdClass $dodatniSloj */
+            if (isset($dodatniSloj->dR) && !is_numeric($dodatniSloj->dR)) {
+                // izmerjeno izboljšanje po tercah (EN 12354-1, D.1.1)
+                $dodatniSloj->dRspekter = Calc::spekterTerc($dodatniSloj->dR);
+                $dodatniSloj->dR = $this->ovrednotenoIzboljsanje($dodatniSloj);
+            }
             if (!isset($dodatniSloj->dR)) {
                 switch ($dodatniSloj->vrsta) {
                     case VrstaDodatnegaSloja::Elasticen:
@@ -179,10 +223,101 @@ class Konstrukcija
             }
             $this->dR += $dodatniSloj->dR ?? 0;
 
+            if ($spektralnoIzboljsanje && $dodatniSloj->vrsta != VrstaDodatnegaSloja::Pritrjen) {
+                if (empty($dodatniSloj->dRspekter)) {
+                    // sloj brez spektra: spektra s sloji ni mogoče sestaviti brez ugibanja
+                    $spektralnoIzboljsanje = false;
+                    $this->opozorila[] = sprintf(
+                        'Dodatni sloj "%s" nima spektra dR; spekter konstrukcije z dodatnimi sloji ni izračunan.',
+                        $dodatniSloj->naziv ?? ($dodatniSloj->id ?? '')
+                    );
+                } else {
+                    foreach ($dodatniSloj->dRspekter as $fq => $dR) {
+                        $this->dRspekter[$fq] = ($this->dRspekter[$fq] ?? 0) + $dR;
+                    }
+                }
+            }
+
             if (!empty($dodatniSloj->dLw)) {
                 $this->dLw = $dodatniSloj->dLw;
             }
         }
+
+        if ($spektralnoIzboljsanje) {
+            foreach ($this->R as $fq => $R) {
+                if (isset($this->dRspekter[$fq]) || $this->dRspekter === []) {
+                    $this->RSkupaj[$fq] = $R + ($this->dRspekter[$fq] ?? 0);
+                }
+            }
+            $this->RoktaveSkupaj = Calc::oktavniSpekter($this->RSkupaj);
+        }
+    }
+
+    /**
+     * Ali je R podan po tercah 100 Hz do 3150 Hz
+     *
+     * @param array $R Izolirnost
+     * @return bool
+     */
+    private function imaTercniSpekter(array $R): bool
+    {
+        foreach (Calc::FREKVENCE_TERCE as $fq) {
+            if (!isset($R[$fq]) || !is_numeric($R[$fq])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Ovrednoteno izboljšanje dRw sloja z izmerjenim spektrom dR po EN ISO 717-1:
+     * dRw = Rw(R + dR) - Rw(R) na tercah 100 Hz do 3150 Hz osnovne konstrukcije.
+     * Brez tercnega spektra osnovne konstrukcije ali sloja se izboljšanje ne upošteva (0 dB, na varni strani)
+     * in zapiše se opozorilo.
+     *
+     * @param \stdClass $dodatniSloj Dodatni sloj z lastnostjo dRspekter
+     * @return float
+     */
+    private function ovrednotenoIzboljsanje(stdClass $dodatniSloj): float
+    {
+        $naziv = $dodatniSloj->naziv ?? ($dodatniSloj->id ?? '');
+        if (empty($dodatniSloj->dRspekter)) {
+            $this->opozorila[] = sprintf(
+                'Spekter dR dodatnega sloja "%s" ni veljaven; izboljšanje ni upoštevano.',
+                $naziv
+            );
+
+            return 0;
+        }
+        if (!$this->imaTercniSpekter($this->R)) {
+            $this->opozorila[] = sprintf(
+                'Spekter dR dodatnega sloja "%s" zahteva spekter R osnovne konstrukcije (zahteven izračun ' .
+                'ali podan R po tercah); izboljšanje ni upoštevano.',
+                $naziv
+            );
+            $dodatniSloj->dRspekter = null;
+
+            return 0;
+        }
+
+        $Rz = [];
+        foreach (Calc::FREKVENCE_TERCE as $fq) {
+            if (!isset($dodatniSloj->dRspekter[$fq])) {
+                $this->opozorila[] = sprintf(
+                    'Spekter dR dodatnega sloja "%s" nima terce %d Hz; izboljšanje ni upoštevano.',
+                    $naziv,
+                    $fq
+                );
+                // neupoštevan sloj ne sme prispevati niti k spektru konstrukcije z dodatnimi sloji
+                $dodatniSloj->dRspekter = null;
+
+                return 0;
+            }
+            $Rz[$fq] = $this->R[$fq] + $dodatniSloj->dRspekter[$fq];
+        }
+
+        return (float)(Calc::Rw($Rz) - Calc::Rw($this->R));
     }
 
     /**

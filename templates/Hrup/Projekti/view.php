@@ -56,7 +56,6 @@
     }
 ?>
 
-<h1>Podatki o projektu "<?= h($splosniPodatki->stavba->naziv) ?>"</h1>
 <?php if (!empty($odmevniHrup)) { ?>
 <p class="actions">
     Odmevni hrup:
@@ -67,6 +66,8 @@
     <?php } ?>
 </p>
 <?php } ?>
+
+<h1>Podatki o projektu "<?= h($splosniPodatki->stavba->naziv) ?>"</h1>
 <table>
     <tr>
         <td colspan="2">Naziv projekta</td>

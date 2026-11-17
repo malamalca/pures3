@@ -65,6 +65,18 @@ enum VrstaRegulacijeTemperature: string
 
                 return $ret[$this->getOrdinal()];
 
+            case \App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\ToplozracniPrenosnik::class:
+                // Excel H1, G226:G230 – ista tabela kot pri toplovodnih ogrevalih
+                $ret = [2.5, 1.6, 0.7, 0.7, 0.5];
+                if (!isset($ret[$this->getOrdinal()])) {
+                    throw new \Exception(sprintf(
+                        'Regulacija "%s" za toplozračni končni prenosnik ni podprta',
+                        $this->toString()
+                    ));
+                }
+
+                return $ret[$this->getOrdinal()];
+
             case \App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\ElektricnoOgrevalo::class:
                 if ($this == VrstaRegulacijeTemperature::P_krmilnik) {
                     return 1.5;

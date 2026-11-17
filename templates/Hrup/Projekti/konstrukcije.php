@@ -12,6 +12,23 @@
 
 <h1>Konstrukcije projekta</h1>
 <?php
+    // Spekter po tercah: tabela z vrstico frekvenc in vrstico vrednosti; spekter, daljši od 16 terc
+    // (50 Hz do 5000 Hz), se razdeli v dva dela, da se prilega širini strani.
+    $tabelaSpektra = function (array $spekter, string $oznaka) {
+        $deli = count($spekter) > 16 ? array_chunk($spekter, (int)ceil(count($spekter) / 2), true) : [$spekter];
+        $html = '<table border="1">';
+        foreach ($deli as $del) {
+            $html .= '<tr><th class="nowrap">f [Hz]</th>' .
+                implode('', array_map(fn($fq) => '<td class="center">' . $fq . '</td>', array_keys($del))) . '</tr>';
+            $html .= '<tr><th class="nowrap">' . $oznaka . '</th>' .
+                implode('', array_map(fn($v) => '<td class="center">' . $this->numFormat($v, 0) . '</td>', $del)) .
+                '</tr>';
+        }
+
+        return $html . '</table>';
+    };
+?>
+<?php
     foreach ($konstrukcije as $konstrukcija) {
 ?>
     
@@ -31,19 +48,17 @@
         <td>Izolativnost:</td>
         <td class="right">R =</td>
         <td>
-            <table border="1">
-                <tr><th class="nowrap">f [Hz]</th><?= implode(PHP_EOL, array_map(fn($fq) => '<td class="center">' . $fq . '</td>', Calc::FREKVENCE_TERCE)) ?></tr>
-                <tr><th class="nowrap">R [dB]</th><?= implode(PHP_EOL, array_map(fn($R) => '<td class="center">' . $this->numFormat($R, 0) . '</td>', json_decode(json_encode($konstrukcija->R), true))) ?></tr>
-            </table>
+            <?= $tabelaSpektra(json_decode(json_encode($konstrukcija->R), true), 'R [dB]') ?>
         </td>
     </tr>
     <tr>
         <?php
+            // graf z referenčno krivuljo le na tercah vrednotenja (100 Hz do 3150 Hz)
             $fqs = Calc::FREKVENCE_TERCE;
             $Rs = json_decode(json_encode($konstrukcija->R), true);
             $elevatedRFs = array_map(fn($el) => $el + ($Rs[500] - Calc::RF[7]), Calc::RF);
 
-            $data = ['series' => [$elevatedRFs, array_values($Rs)], 'category' => $fqs];
+            $data = ['series' => [$elevatedRFs, Calc::terceVrednotenja($Rs) ?? []], 'category' => $fqs];
             $png = (new Chart($data, ['equalSpacing' => true, 'seriesColor' => ['808080', 'ff00a0'], 'seriesThickness' => [4, 8]]))->draw();
         ?>
         <td>Graf:</td>
@@ -86,8 +101,22 @@
         ?>
         <tr>
             <td>Vpliv na hrup v zraku:</td>
-            <td class="right">&Delta;R=</td>
+            <td class="right">&Delta;R<?= empty($dodatniSloj->dRspekter) ? '' : '<sub>w</sub>' ?>=</td>
             <td><?= $this->numFormat($dodatniSloj->dR, 0) ?> dB</td>
+        </tr>
+        <?php
+            }
+        ?>
+        <?php
+            if (!empty($dodatniSloj->dRspekter)) {
+                $dRs = json_decode(json_encode($dodatniSloj->dRspekter), true);
+        ?>
+        <tr>
+            <td>Izboljšanje po tercah:</td>
+            <td class="right">&Delta;R =</td>
+            <td>
+                <?= $tabelaSpektra($dRs, '&Delta;R [dB]') ?>
+            </td>
         </tr>
         <?php
             }
@@ -104,7 +133,7 @@
             }
         ?>
         <?php
-            if ($dodatniSloj->vrsta == 'elasticen') {
+            if ($dodatniSloj->vrsta == 'elasticen' && isset($dodatniSloj->dinamicnaTogost)) {
         ?>
         <tr>
             <td>Dinamična togost:</td>
@@ -115,7 +144,7 @@
             }
         ?>
         <?php
-            if ($dodatniSloj->vrsta == 'nepritrjen') {
+            if ($dodatniSloj->vrsta == 'nepritrjen' && isset($dodatniSloj->sirinaMedprostora)) {
         ?>
         <tr>
             <td>Širina medprostora:</td>
@@ -127,6 +156,31 @@
         ?>
     <?php
             $i++;
+        }
+    ?>
+    <?php
+        if (!empty($konstrukcija->RSkupaj)) {
+            $RsSkupaj = json_decode(json_encode($konstrukcija->RSkupaj), true);
+    ?>
+    <tr>
+        <td>Izolativnost z dodatnimi sloji:</td>
+        <td class="right">R =</td>
+        <td>
+            <?= $tabelaSpektra($RsSkupaj, 'R [dB]') ?>
+        </td>
+    </tr>
+    <?php
+        }
+    ?>
+    <?php
+        foreach ($konstrukcija->opozorila ?? [] as $opozorilo) {
+    ?>
+    <tr>
+        <td>Opozorilo:</td>
+        <td class="right">&nbsp;</td>
+        <td><?= h($opozorilo) ?></td>
+    </tr>
+    <?php
         }
     ?>
     </table>

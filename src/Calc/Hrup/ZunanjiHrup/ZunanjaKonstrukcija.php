@@ -39,11 +39,16 @@ class ZunanjaKonstrukcija
         $this->options = $options;
         $this->konstrukcija = $konstrukcija;
 
-        $this->R = $konstrukcija->R;
+        if (!empty($konstrukcija->RSkupaj)) {
+            // spekter z dodatnimi sloji (izmerjeni spektri dR) že vsebuje izboljšanje po tercah
+            $this->R = $konstrukcija->RSkupaj;
+        } else {
+            $this->R = $konstrukcija->R;
 
-        array_walk($this->R, function ($value, $key) {
-            $this->R[$key] = $value + $this->konstrukcija->dR;
-        });
+            array_walk($this->R, function ($value, $key) {
+                $this->R[$key] = $value + $this->konstrukcija->dR;
+            });
+        }
 
         $this->Rw = Calc::Rw($this->R);
         $this->C = Calc::C(R: $this->R, povrsinskaMasa: $this->konstrukcija->povrsinskaMasa);

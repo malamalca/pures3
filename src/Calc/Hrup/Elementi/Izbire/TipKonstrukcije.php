@@ -21,9 +21,10 @@ enum TipKonstrukcije: string
      *
      * @param float $povrsinskaMasa Površina osnovne konstrukcije
      * @param \stdClass|null $lastnosti Lastnosti materiala
+     * @param array<int> $frekvence Terce za zahteven izračun (privzeto 100 Hz do 3150 Hz)
      * @return array
      */
-    public function R(float $povrsinskaMasa, ?stdClass $lastnosti)
+    public function R(float $povrsinskaMasa, ?stdClass $lastnosti, array $frekvence = Calc::FREKVENCE_TERCE)
     {
         // phpcs:ignore Squiz.NamingConventions.ValidVariableName
         $R = [];
@@ -79,7 +80,7 @@ enum TipKonstrukcije: string
             $fp = $lastnosti->hitrostLongitudinalnihValov / (5.5 * $lastnosti->debelina);
 
             // izračun faktorja sevanja "radiation factor"
-            foreach (Calc::FREKVENCE_TERCE as $fq) {
+            foreach ($frekvence as $fq) {
                 // valovno število v radianih na m
                 $k0 = 2 * pi() * $fq / Calc::HITROST_ZVOKA;
 
@@ -213,17 +214,13 @@ enum TipKonstrukcije: string
      */
     public function Rw(float $povrsinskaMasa, array $R)
     {
-        $Rw = 0;
-
-        if ($this == TipKonstrukcije::Enostavna) {
-            $Rw = $R[500];
+        // spekter po tercah se vedno vrednoti po EN ISO 717-1, ne glede na zahtevnost
+        if ($this == TipKonstrukcije::Zahtevna || Calc::terceVrednotenja($R) !== null) {
+            return Calc::Rw($R);
         }
 
-        if ($this == TipKonstrukcije::Zahtevna) {
-            $Rw = Calc::Rw($R);
-        }
-
-        return $Rw;
+        // enostavna: R = [500 => Rw]
+        return $R[500];
     }
 
     /**
@@ -235,17 +232,12 @@ enum TipKonstrukcije: string
      */
     public function C(float $povrsinskaMasa, array $R = [])
     {
-        $C = 0;
-
-        if ($this == TipKonstrukcije::Enostavna) {
-            $C = $povrsinskaMasa > 200 ? -2 : -1;
+        if ($this == TipKonstrukcije::Zahtevna || Calc::terceVrednotenja($R) !== null) {
+            return Calc::C($R);
         }
 
-        if ($this == TipKonstrukcije::Zahtevna) {
-            $C = Calc::C($R);
-        }
-
-        return $C;
+        // enostavna: iz površinske mase
+        return $povrsinskaMasa > 200 ? -2 : -1;
     }
 
     /**
@@ -257,27 +249,20 @@ enum TipKonstrukcije: string
      */
     public function Ctr(float $povrsinskaMasa, array $R = [])
     {
-        $Ctr = 0;
-
-        if ($this == TipKonstrukcije::Enostavna) {
-            $Ctr = round(16 - 9 * log10($povrsinskaMasa), 0);
-            if ($Ctr > -1) {
-                $Ctr = -1;
-            }
-            if ($Ctr < -7) {
-                $Ctr = -7;
-            }
+        if ($this == TipKonstrukcije::Zahtevna || Calc::terceVrednotenja($R) !== null) {
+            return Calc::Ctr($R);
         }
 
-        if ($this == TipKonstrukcije::Zahtevna) {
-            $Ctr = Calc::Ctr($R);
-        }
+        // enostavna: iz površinske mase, omejeno na -7 dB do -1 dB
+        $Ctr = round(16 - 9 * log10($povrsinskaMasa), 0);
 
-        return $Ctr;
+        return max(-7, min(-1, $Ctr));
     }
 
     /**
-     * Izračun Lnw
+     * Izračun Lnw: ekvivalentna ovrednotena normirana raven udarnega zvoka homogene plošče
+     * Ln,w,eq = 164 - 35 log m' (SIST EN 12354-2, enačba B.5), za enostavno in zahtevno konstrukcijo;
+     * poenostavljeni model udarnega zvoka (enačba 21) uporablja to vrednost.
      *
      * @param float $povrsinskaMasa Površina osnovne konstrukcije
      * @param array $R Izolativnost po frekvencah
@@ -285,16 +270,7 @@ enum TipKonstrukcije: string
      */
     public function Lnw(float $povrsinskaMasa, array $R = [])
     {
-        $Lnw = 0;
-
-        if ($this == TipKonstrukcije::Enostavna) {
-            $Lnw = 164 - 35 * log10($povrsinskaMasa);
-        }
-
-        if ($this == TipKonstrukcije::Zahtevna) {
-        }
-
-        return $Lnw;
+        return 164 - 35 * log10($povrsinskaMasa);
     }
 
     /**

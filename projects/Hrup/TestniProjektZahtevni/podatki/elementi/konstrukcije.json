@@ -1,0 +1,121 @@
+[
+    {
+        "id": "ZZ.1",
+        "naziv": "Fasada - AB 20 cm s kontaktno fasado",
+        "tip": "vertikalna",
+        "zahtevnost": "zahtevna",
+        "povrsinskaMasa": 460,
+        "lastnosti": {
+            "gostota": 2300,
+            "hitrostLongitudinalnihValov": 3500,
+            "faktorNotranjegaDusenja": 0.006
+        },
+        "dodatniSloji": [
+            {
+                "id": "etics",
+                "vrsta": "elasticen",
+                "naziv": "Kontaktna fasada MW 15 cm (testni spekter dR)",
+                "povrsinskaMasa": 18,
+                "dR": {
+                    "50": 0, "63": 0, "80": 0,
+                    "100": -1, "125": -2, "160": -3,
+                    "200": -4, "250": -3, "315": -1,
+                    "400": 2, "500": 5, "630": 8,
+                    "800": 10, "1000": 12, "1250": 13,
+                    "1600": 14, "2000": 15, "2500": 15,
+                    "3150": 15, "4000": 15, "5000": 15
+                }
+            }
+        ]
+    },
+    {
+        "id": "ZH.1",
+        "naziv": "Zvok v zraku - ločilna - beton 200mm",
+        "tip": "vertikalna",
+        "zahtevnost": "zahtevna",
+        "povrsinskaMasa": 460,
+        "lastnosti": {
+            "gostota": 2300,
+            "hitrostLongitudinalnihValov": 3500,
+            "faktorNotranjegaDusenja": 0.006
+        }
+    },
+    {
+        "id": "ZH.2",
+        "naziv": "Zvok v zraku - fasada - bloki kalcijev silikat 100mm",
+        "tip": "vertikalna",
+        "zahtevnost": "zahtevna",
+        "povrsinskaMasa": 175,
+        "lastnosti": {
+            "gostota": 1750,
+            "hitrostLongitudinalnihValov": 2500,
+            "faktorNotranjegaDusenja": 0.015
+        }
+    },
+    {
+        "id": "ZH.3",
+        "naziv": "Zvok v zraku - notranja stena - mavčni bloki 70mm",
+        "tip": "vertikalna",
+        "zahtevnost": "zahtevna",
+        "povrsinskaMasa": 67,
+        "lastnosti": {
+            "gostota": 960,
+            "hitrostLongitudinalnihValov": 1800,
+            "faktorNotranjegaDusenja": 0.02
+        }
+    },
+    {
+        "id": "ZH.4",
+        "naziv": "Zvok v zraku - strop - beton 100mm",
+        "tip": "horizontalna",
+        "zahtevnost": "zahtevna",
+        "povrsinskaMasa": 230,
+        "lastnosti": {
+            "gostota": 2300,
+            "hitrostLongitudinalnihValov": 3500,
+            "faktorNotranjegaDusenja": 0.006
+        }
+    },
+    {
+        "id": "ZH.5",
+        "naziv": "Zvok v zraku - talna konstrukcija - beton 100mm/zaključni sloj 30mm",
+        "tip": "horizontalna",
+        "zahtevnost": "zahtevna",
+        "povrsinskaMasa": 230,
+        "lastnosti": {
+            "gostota": 2300,
+            "hitrostLongitudinalnihValov": 3500,
+            "faktorNotranjegaDusenja": 0.006
+        },
+        "dodatniSloji": [
+            {
+                "id": "estrih",
+                "vrsta": "elasticen",
+                "naziv": "estrih",
+                "povrsinskaMasa": 80,
+                "dinamicnaTogost": 8
+            }
+        ]
+    },
+    {
+        "id": "T.1",
+        "naziv": "Talna konstrukcija - AB 14 cm s plavajočim estrihom",
+        "tip": "horizontalna",
+        "zahtevnost": "zahtevna",
+        "povrsinskaMasa": 322,
+        "lastnosti": {
+            "gostota": 2300,
+            "hitrostLongitudinalnihValov": 3500,
+            "faktorNotranjegaDusenja": 0.006
+        },
+        "dodatniSloji": [
+            {
+                "id": "estrih",
+                "vrsta": "elasticen",
+                "naziv": "estrih",
+                "povrsinskaMasa": 80,
+                "dinamicnaTogost": 8
+            }
+        ]
+    }
+]

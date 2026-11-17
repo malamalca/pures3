@@ -14,8 +14,22 @@ use App\Lib\EvalMath;
 
 class Fasada
 {
+    public const MODEL_POENOSTAVLJEN = 'poenostavljen';
+    public const MODEL_PODROBEN = 'podroben';
+
+    /**
+     * Model izračuna (iz prostora): poenostavljen ali podroben (po tercah, SIST EN 12354-3, 4.2)
+     */
+    public string $model = self::MODEL_POENOSTAVLJEN;
+
     public array $R;
     public float $Rw = 0;
+
+    /**
+     * Prilagoditvena faktorja izolirnosti fasade (le pri podrobnem modelu, iz spektra po SIST EN ISO 717-1)
+     */
+    public ?float $C = null;
+    public ?float $Ctr = null;
     public ?float $deltaL_fasada;
     public float $povrsina = 0;
     public bool $vplivPrometa = false;
@@ -43,6 +57,7 @@ class Fasada
     {
         $this->options = $options;
         $this->konstrukcijeLib = $konstrukcijeLib;
+        $this->model = $options['model'] ?? self::MODEL_POENOSTAVLJEN;
 
         if ($config) {
             $this->parseConfig($config);
@@ -154,6 +169,9 @@ class Fasada
                             null :
                             VisinaLinijePogleda::from($config->visinaLinijePogleda);
                     break;
+                case 'model':
+                    // model določa prostor (možnost 'model'), ne fasada
+                    break;
                 default:
                     if (isset($config->{$prop->getName()})) {
                         $configValue = $config->{$prop->getName()};
@@ -177,6 +195,12 @@ class Fasada
      */
     public function analiza()
     {
+        if ($this->model == self::MODEL_PODROBEN) {
+            $this->analizaPodrobna();
+
+            return;
+        }
+
         $this->Rw = 0;
         $sumTau = 0;
         $sumTauArr = [];
@@ -185,6 +209,11 @@ class Fasada
             $zunanjaKonstrukcija->analiza();
 
             array_walk($zunanjaKonstrukcija->R, function ($R, $fq) use ($zunanjaKonstrukcija, &$sumTauArr) {
+                // spekter konstrukcije je lahko širši (50 Hz do 5000 Hz); okna in mali elementi imajo
+                // le terce vrednotenja, zato se fasada sešteva samo na teh
+                if (!in_array($fq, Calc::FREKVENCE_TERCE)) {
+                    return;
+                }
 
                 $R_c = $R + ($this->vplivPrometa ? $zunanjaKonstrukcija->Ctr : $zunanjaKonstrukcija->C);
                 //$R_c = $R;
@@ -260,6 +289,67 @@ class Fasada
         );
 
         $this->Rw = $this->Rw + $this->deltaL_fasada;*/
+    }
+
+    /**
+     * Podroben model (SIST EN 12354-3, 4.2): po tercah 100 Hz do 3150 Hz
+     * tau(f) = vsota S_i n_i / S * 10^(-R_i(f)/10) (mali elementi: 10 n / S * 10^(-D_n,e(f)/10)),
+     * R(f) = -10 log tau(f) + dL_fs; Rw, C in Ctr fasade iz spektra (SIST EN ISO 717-1).
+     * Prilagoditvena faktorja se po pasovih ne prištevata. Vsi elementi morajo imeti spekter.
+     *
+     * @return void
+     */
+    private function analizaPodrobna(): void
+    {
+        $sumTau = array_fill_keys(Calc::FREKVENCE_TERCE, 0.0);
+
+        $pristej = function (array $R, float $delez, string $opis) use (&$sumTau): void {
+            $terce = Calc::terceVrednotenja($R);
+            if ($terce === null) {
+                throw new \Exception(sprintf(
+                    'Podroben izračun zunanjega hrupa: element "%s" nima izolirnosti po tercah 100 Hz do 3150 Hz.',
+                    $opis
+                ));
+            }
+            foreach (Calc::FREKVENCE_TERCE as $ix => $fq) {
+                $sumTau[$fq] += $delez * pow(10, -$terce[$ix] / 10);
+            }
+        };
+
+        foreach ($this->konstrukcije as $zunanjaKonstrukcija) {
+            $zunanjaKonstrukcija->analiza();
+            $pristej(
+                $zunanjaKonstrukcija->R,
+                $zunanjaKonstrukcija->povrsina * $zunanjaKonstrukcija->stevilo / $this->povrsina,
+                $zunanjaKonstrukcija->idKonstrukcije
+            );
+        }
+        foreach ($this->oknaVrata as $oknaVrata) {
+            $oknaVrata->analiza();
+            $pristej(
+                $oknaVrata->R,
+                $oknaVrata->povrsina * $oknaVrata->stevilo / $this->povrsina,
+                (string)($oknaVrata->idOknaVrata ?? '')
+            );
+        }
+        foreach ($this->maliElementi as $maliElement) {
+            $maliElement->analiza();
+            $pristej(
+                $maliElement->R,
+                10 / $this->povrsina * $maliElement->stevilo,
+                (string)($maliElement->idMaliElement ?? '')
+            );
+        }
+
+        $this->deltaL_fasada = $this->deltaL_fasada ?? $this->oblikaFasade->faktorOblike(
+            $this->koeficientStropa ?? null,
+            $this->visinaLinijePogleda ?? null
+        );
+
+        $this->R = array_map(fn($tau) => -10 * log10($tau) + $this->deltaL_fasada, $sumTau);
+        $this->Rw = (float)Calc::Rw($this->R);
+        $this->C = (float)Calc::C($this->R);
+        $this->Ctr = (float)Calc::Ctr($this->R);
     }
 
     /**

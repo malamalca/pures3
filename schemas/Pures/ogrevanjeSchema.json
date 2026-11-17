@@ -129,7 +129,7 @@
             "required": ["id", "vrsta"],
             "oneOf": [
                 {
-                    "properties": {"vrsta": {"enum": ["TC_zrakvoda", "TC_zrakvodaTSV", "TC_vodavoda", "TC_zemljavoda", "elektricniGrelnik"]}},
+                    "properties": {"vrsta": {"enum": ["TC_zrakvoda", "TC_zrakvodaTSV", "TC_zrakzrak", "TC_vodavoda", "TC_zemljavoda", "elektricniGrelnik"]}},
                     "required": ["vrsta"]
                 },
                 {
@@ -175,7 +175,7 @@
             "properties": {
                 "id": {"type": "string", "title": "Id generatorja"},
                 "vrsta": {
-                    "enum": ["TC_zrakvoda", "TC_zrakvodaTSV", "TC_vodavoda", "TC_zemljavoda", "toplotnaPodpostaja", "plinskiKotel", "biomasa", "elko", "elektricniGrelnik", "splitHlajenje", "hladilniKompresor", "solarniPaneli"],
+                    "enum": ["TC_zrakvoda", "TC_zrakvodaTSV", "TC_zrakzrak", "TC_vodavoda", "TC_zemljavoda", "toplotnaPodpostaja", "plinskiKotel", "biomasa", "elko", "elektricniGrelnik", "splitHlajenje", "hladilniKompresor", "solarniPaneli"],
                     "title": "Vrsta generatorja"
                 },
                 "nazivnaMoc": {
@@ -232,12 +232,24 @@
                     "minimum": 0,
                     "exclusiveMinimum": true,
                     "title": "Nazivno grelno število COP [-]",
-                    "description": "Podatek toplotne črpalke."
+                    "description": "Podatek toplotne črpalke. Pri toplotni črpalki zrak/zrak (<code>TC_zrakzrak</code>) je neobvezen: kadar ni podan in grelna števila niso vnesena v <code>cop</code>, se uporabijo tabelirane vrednosti po SIST EN 15316-4-2 za temperaturo ponora 20 °C (3,4 / 3,9 / 4,6 / 4,8)."
+                },
+                "cop": {
+                    "type": "object",
+                    "title": "Grelna števila po temperaturnih razredih COP<sub>Δϑ,i</sub> [-]",
+                    "description": "Podatek toplotne črpalke zrak/zrak. Vnos grelnih števil po temperaturnih razredih zunanjega zraka namesto izračuna iz nazivnega COP. Vneseni razredi imajo prednost pred izračunom.",
+                    "properties": {
+                        "w-7": {"type": "number", "minimum": 0, "exclusiveMinimum": true, "title": "COP pri zunanji temperaturi -7 °C"},
+                        "w2": {"type": "number", "minimum": 0, "exclusiveMinimum": true, "title": "COP pri zunanji temperaturi 2 °C"},
+                        "w7": {"type": "number", "minimum": 0, "exclusiveMinimum": true, "title": "COP pri zunanji temperaturi 7 °C"},
+                        "w10": {"type": "number", "minimum": 0, "exclusiveMinimum": true, "title": "COP pri zunanji temperaturi 10 °C"}
+                    },
+                    "additionalProperties": false
                 },
                 "podnebje": {
                     "enum": ["celinsko", "alpsko", "primorsko"],
                     "title": "Podnebna cona lokacije",
-                    "description": "Podatek toplotne črpalke zrak/voda, ki določa trajanje obratovanja po temperaturnih razredih. Privzeta vrednost je alpsko."
+                    "description": "Podatek toplotne črpalke zrak/voda in zrak/zrak, ki določa trajanje obratovanja po temperaturnih razredih. Privzeta vrednost je alpsko."
                 },
                 "temperaturaVira": {
                     "enum": [10, 15],
@@ -465,14 +477,14 @@
                 {"properties": {"vrsta": {"enum": ["radiatorji"]}}, "required": ["vrsta", "namestitev"]},
                 {"properties": {"vrsta": {"enum": ["ploskovnaOgrevala"]}}, "required": ["vrsta", "sistem", "izolacija"]},
                 {
-                    "properties": {"vrsta": {"enum": ["konvektorji", "elektricnoOgrevalo", "pecNaDrva", "hladilniStenskiKonvektor", "hladilniStropniKonvektor"]}},
+                    "properties": {"vrsta": {"enum": ["konvektorji", "toplozracniPrenosnik", "elektricnoOgrevalo", "pecNaDrva", "hladilniStenskiKonvektor", "hladilniStropniKonvektor"]}},
                     "required": ["vrsta"]
                 }
             ],
             "properties": {
                 "id": {"type": "string", "title": "Id končnega prenosnika"},
                 "vrsta": {
-                    "enum": ["radiatorji", "konvektorji", "ploskovnaOgrevala", "elektricnoOgrevalo", "pecNaDrva", "hladilniStenskiKonvektor", "hladilniStropniKonvektor"],
+                    "enum": ["radiatorji", "konvektorji", "ploskovnaOgrevala", "toplozracniPrenosnik", "elektricnoOgrevalo", "pecNaDrva", "hladilniStenskiKonvektor", "hladilniStropniKonvektor"],
                     "title": "Vrsta končnega prenosnika"
                 },
                 "stevilo": {
@@ -484,12 +496,12 @@
                 "regulacijaTemperature": {
                     "enum": ["centralna", "referencniProstor", "P-krmilnik", "PI-krmilnik", "PI-krmilnikZOptimizacijo", "termostatNaPeci", "sobniTermostat"],
                     "title": "Vrsta regulacije temperature",
-                    "description": "Privzeta vrednost je centralna regulacija."
+                    "description": "Privzeta vrednost je centralna regulacija. Vrednosti \"termostatNaPeci\" in \"sobniTermostat\" sta namenjeni samo peči na drva, pri električnem ogrevalu sta dovoljeni samo \"P-krmilnik\" in \"PI-krmilnik\", pri toplozračnem prenosniku pa ostalih pet vrednosti."
                 },
                 "hidravlicnoUravnotezenje": {
                     "enum": ["neuravnotezeno", "staticnoKoncnihPrenosnikov", "staticnoDviznihVodov", "dinamicnoPolnaObremenitev", "dinamicnoDelnaObremenitev"],
                     "title": "Vrsta hidravličnega uravnoteženja",
-                    "description": "Ne upošteva se pri električnem ogrevalu in peči na drva. Privzeta vrednost je neuravnoteženo."
+                    "description": "Ne upošteva se pri električnem ogrevalu, peči na drva in toplozračnem prenosniku. Privzeta vrednost je neuravnoteženo."
                 },
                 "namestitev": {
                     "enum": ["notranjeStene", "zunanjeStene", "zasteklitevBrezZascite", "zasteklitevZZascito"],

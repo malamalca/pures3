@@ -11,6 +11,7 @@ use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\SplitSistemKlima;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\ToplotnaCrpalkaVodaVoda;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\ToplotnaCrpalkaZemljaVoda;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\ToplotnaCrpalkaZrakVoda;
+use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\ToplotnaCrpalkaZrakZrak;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\ToplotnaPodpostaja;
 
 class GeneratorFactory
@@ -28,6 +29,8 @@ class GeneratorFactory
             case 'TC_zrakvoda':
             case 'TC_zrakvodaTSV':
                 return new ToplotnaCrpalkaZrakVoda($options);
+            case 'TC_zrakzrak':
+                return new ToplotnaCrpalkaZrakZrak($options);
             case 'TC_vodavoda':
                 return new ToplotnaCrpalkaVodaVoda($options);
             case 'TC_zemljavoda':

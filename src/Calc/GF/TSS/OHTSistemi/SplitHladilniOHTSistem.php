@@ -25,8 +25,12 @@ class SplitHladilniOHTSistem extends OHTSistem
         $config->hlajenje = new \stdClass();
         $config->hlajenje->generatorji = ['splitHlajenje'];
 
-        $config->id = 'splitHlajenje';
-        $config->generatorji = [$config];
+        // Sistem se v celoti opiše kot en generator (id »splitHlajenje«, nanj se sklicuje sklop hlajenja); id sistema ostane
+        // tak, kot ga poda uporabnik (brez njega »splitHlajenje«), generator pa je kopija, da ne nastane krožna referenca.
+        $generator = clone $config;
+        $generator->id = 'splitHlajenje';
+        $config->id ??= 'splitHlajenje';
+        $config->generatorji = [$generator];
 
         parent::parseConfig($config);
     }

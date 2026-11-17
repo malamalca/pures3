@@ -24,6 +24,17 @@
         "properties": {
             "id": {"type": "string", "description": "Id fotonapetostnega sistema"},
             "idCone": {"type": "string", "description": "Šifra cone"},
+            "lokacija": {"enum": ["stavba", "istaTP", "oddaljen"], "description": "Lokacija sistema: \"stavba\" (v, na ali ob stavbi); \"istaTP\" (v neposredni bližini – priključen v javno omrežje iste transformatorske postaje kot stavba; PURES-3, 14. člen, 2. odstavek, 4. alineja in 2. člen, 10. točka); \"oddaljen\" (oddaljeni sistem OVE z lastniškim ali solastniškim deležem; PURES-3, 14. člen, 3. odstavek – zahteva \"lastnistvo\", upošteva se le pri ROVE). Privzeta vrednost je \"stavba\"."},
+            "lastnistvo": {
+                "type": "object",
+                "description": "Lastništvo elektrarne (PURES-3, 14. člen, 3. odstavek). Proizvodnja se pomnoži z deležem.",
+                "properties": {
+                    "vrsta": {"enum": ["lastnik", "solastnik"], "description": "Lastnik ali solastnik. Privzeta vrednost je lastnik."},
+                    "delez": {"type": "number", "minimum": 0, "exclusiveMinimum": true, "maximum": 1, "description": "Lastniški delež investitorja stavbe (0–1). Privzeta vrednost je 1."},
+                    "opis": {"type": "string", "description": "Dokazila o lastništvu (npr. vpis v register, pogodba o solastništvu)."}
+                }
+            },
+            "opisLokacije": {"type": "string", "description": "Opis elektrarne in dokazila (npr. lokacija, transformatorska postaja, lastništvo ali pogodba o pripisu proizvodnje). Izpiše se na strani fotonapetostnega sistema."},
             "vrsta": {"enum": ["monokristalne", "polikristalne", "amorfne", "CuInGaSe", "CdTe", "ostale"], "description": "Vrsta sončnih celic"},
             "orientacija": {"enum": ["S", "SV", "V", "JV", "J", "JZ", "Z", "SZ", ""], "description": "Orientacija PV modulov. Pri naklonu 0° mora biti prazna, ker podatki o obsevanju za vodoravno ploskev niso orientirani."},
             "naklon": {"enum": [0, 15, 30, 45, 60, 75, 90], "description": "Naklon PV modulov [°]. Naklon 0° je dovoljen samo skupaj s prazno orientacijo."},
@@ -33,8 +44,8 @@
             "kontrolniFaktor": {"type": "number", "description": "Kontrolni faktor k<sub>exp</sub> [-]"},
             "koeficientMoci": {"type": "number", "description": "Vršna moč PV modulov na enoto površine K<sub>pk</sub> [kW/m²]. Kadar ni podan, se uporabi privzeta vrednost glede na vrsto sončnih celic."},
 
-            "oddajaVOmrezje": {"type": "boolean", "description": "PV sistem je povezan z omrežjem (true/false)"},
-            "vgrajenHranilnik": {"type": "boolean", "description": "Baterija je vgrajena in je kapacitete > 0,1 kWh/m² Ause (true/false)"},
+            "oddajaVOmrezje": {"type": "boolean", "description": "PV sistem je povezan z omrežjem (true/false). Presežek proizvodnje se odda v omrežje. Sama povezava z omrežjem ne pomeni f<sub>match,m</sub> = 1 (TSG-1-004, t. 9.3): ta velja le z baterijo (vgrajenHranilnik) ali hranilnikom toplote (ogrevanjeTSV). Privzeta vrednost je true."},
+            "vgrajenHranilnik": {"type": "boolean", "description": "Baterija je vgrajena v stavbi ali njeni bližini in ima kapaciteto vsaj 0,1 kWh/m² Ause (true/false); tedaj je f<sub>match,m</sub> = 1."},
             "ogrevanjeTSV": {"type": "boolean", "description": "PV je namenjen segrevanju TSV z uporovnim grelnikom in hranilnikom s kapaciteto > 75% dnevne rabe toplote (true/false)"}
         }
     }

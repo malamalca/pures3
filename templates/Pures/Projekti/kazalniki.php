@@ -34,7 +34,9 @@
             $kazalnik->co2Ustreza = false;
         }
 
-        $kazalnik->energijaUstreza = $kazalnik->korigirana <= $kazalnik->meja;
+        // 6. odstavek 11. člena: pri prekoračitvi Q'H,nd,dov,kor,an nad 20 % kompenzacija z YH,nd ni dopustna
+        $kazalnik->energijaUstreza = $kazalnik->korigirana <= $kazalnik->meja &&
+            ($stavba->vrsta == 'zahtevna' || ($stavba->prekoracitevQHndDopustna ?? true));
         $kazalnik->roveUstreza = round($stavba->ROVE, 0) >= round($stavba->minROVE, 0);
 ?>
 <h1>Kazalniki energijske učinkovitosti sNES "<?= h($splosniPodatki->stavba->naziv) ?>"</h1>
@@ -44,6 +46,7 @@
 </div>
 
 <?= $this->element('elements' . DS . 'opozoriloROVE') ?>
+<?= $this->element('elements' . DS . 'opozoriloQHnd') ?>
 
 <table border="1">
     <tr>

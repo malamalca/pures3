@@ -49,6 +49,11 @@ class ToplotnaCrpalkaZrakVoda extends Generator
 
     public float $nazivniCOP;
 
+    /**
+     * @var array $cop Grelno število po temperaturnih razredih (vnos namesto izračuna iz nazivnega COP)
+     */
+    public array $cop = [];
+
     public float $elektricnaMocNaPrimarnemKrogu;
     public float $elektricnaMocNaSekundarnemKrogu;
 
@@ -75,6 +80,49 @@ class ToplotnaCrpalkaZrakVoda extends Generator
     }
 
     /**
+     * θout – temperatura ponora toplote, ki določa tabelo relativnih moči in izračun COP
+     *
+     * @param \App\Calc\GF\TSS\OHTSistemi\OHTSistem $sistem Podatki sistema
+     * @param string $namen Namen (ogrevanje, tsv)
+     * @return int
+     */
+    protected function temperaturaPonora($sistem, string $namen): int
+    {
+        return (int)$sistem->{$namen}->rezim->temperaturaPonora();
+    }
+
+    /**
+     * fΔθ,TČ – prilagoditveni faktor COP glede na temperaturni režim ogrevalnega sistema
+     *
+     * @param \App\Calc\GF\TSS\OHTSistemi\OHTSistem $sistem Podatki sistema
+     * @param string $namen Namen (ogrevanje, tsv)
+     * @return float
+     */
+    protected function faktorDeltaTempTC($sistem, string $namen): float
+    {
+        return $sistem->{$namen}->rezim->faktorDeltaTempTC();
+    }
+
+    /**
+     * COPΔθ,i – grelno število v temperaturnem razredu, izračunano iz nazivnega COP
+     *
+     * @param int $temperaturaPonora θout – temperatura ponora toplote [°C]
+     * @param int $ix Indeks temperaturnega razreda (self::REZIMI)
+     * @return float
+     */
+    protected function izracunanCOP(int $temperaturaPonora, int $ix): float
+    {
+        // referenčne temperature preizkusa: θin,evap,ref = 2 °C, θin,cond,ref = 35 °C
+        $temperaturaEvaporacije = 2;
+        $temperaturaKondenzacije = 35;
+
+        return $this->nazivniCOP *
+            ($temperaturaPonora + 273.15) / ($temperaturaKondenzacije + 273.15) *
+            ($temperaturaKondenzacije - $temperaturaEvaporacije) /
+            ($temperaturaPonora - self::REZIMI_TEMPERATURE[$ix]);
+    }
+
+    /**
      * Izračun potrebne energije generatorja
      *
      * @param array $vneseneIzgube Vnešene izgube predhodnih TSS
@@ -91,7 +139,6 @@ class ToplotnaCrpalkaZrakVoda extends Generator
         $cop = [];
         $this->E_tc = [];
         $namen = $params['namen'] ?? 'ogrevanje';
-        $rezimRazvoda = $sistem->{$namen}->rezim;
 
         $rezimi = self::REZIMI;
 
@@ -102,25 +149,16 @@ class ToplotnaCrpalkaZrakVoda extends Generator
 
         $this->vneseneIzgube[$namen] = $vneseneIzgube;
 
+        $temperaturaPonora = $this->temperaturaPonora($sistem, $namen);
+
+        // prilagoditveni faktor glede na režim
+        $faktorRezima = $namen != 'tsv' ? $this->faktorDeltaTempTC($sistem, $namen) : 1;
+
         foreach ($rezimi as $ix => $rezim) {
-            $relativnaMoc[$rezim] = self::RELATIVNA_MOC[$rezimRazvoda->temperaturaPonora()][$ix];
-            $dejanskaMoc[$rezim] = self::RELATIVNA_MOC[$rezimRazvoda->temperaturaPonora()][$ix] * $this->nazivnaMoc;
+            $relativnaMoc[$rezim] = self::RELATIVNA_MOC[$temperaturaPonora][$ix];
+            $dejanskaMoc[$rezim] = $relativnaMoc[$rezim] * $this->nazivnaMoc;
 
-            $temperaturaEvaporacije = 2;
-            $temperaturaKondenzacije = 35;
-            $temperaturaPonora = $rezimRazvoda->temperaturaPonora();
-
-            $cop[$rezim] = $this->cop[$rezim] ?? $this->nazivniCOP *
-                ($temperaturaPonora + 273.15) / ($temperaturaKondenzacije + 273.15) *
-                ($temperaturaKondenzacije - $temperaturaEvaporacije) /
-                ($temperaturaPonora - self::REZIMI_TEMPERATURE[$ix]);
-
-            // prilagoditveni faktor glede na režim
-            $faktorRezima = 1;
-            if ($namen != 'tsv') {
-                $faktorRezima = $rezimRazvoda->faktorDeltaTempTC();
-            }
-            $cop[$rezim] = $cop[$rezim] * $faktorRezima;
+            $cop[$rezim] = ($this->cop[$rezim] ?? $this->izracunanCOP($temperaturaPonora, $ix)) * $faktorRezima;
         }
 
         $En = [];
@@ -206,9 +244,7 @@ class ToplotnaCrpalkaZrakVoda extends Generator
     public function potrebnaElektricnaEnergija($vneseneIzgube, $sistem, $cona, $okolje, $params = [])
     {
         $dejanskaMoc = [];
-        $cop = [];
         $namen = $params['namen'] ?? 'ogrevanje';
-        $rezimRazvoda = $sistem->{$namen}->rezim;
 
         $rezimi = self::REZIMI;
 
@@ -217,8 +253,10 @@ class ToplotnaCrpalkaZrakVoda extends Generator
             unset($rezimi[4]);
         }
 
+        $temperaturaPonora = $this->temperaturaPonora($sistem, $namen);
+
         foreach ($rezimi as $ix => $rezim) {
-            $dejanskaMoc[$rezim] = self::RELATIVNA_MOC[$rezimRazvoda->temperaturaPonora()][$ix] * $this->nazivnaMoc;
+            $dejanskaMoc[$rezim] = self::RELATIVNA_MOC[$temperaturaPonora][$ix] * $this->nazivnaMoc;
         }
 
         foreach (array_keys(Calc::MESECI) as $mesec) {

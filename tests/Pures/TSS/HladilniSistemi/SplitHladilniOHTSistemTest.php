@@ -75,6 +75,25 @@ final class SplitHladilniOHTSistemTest extends TestCase
         $this->assertEquals($expected, $roundedResult);
     }
 
+    /**
+     * Id sistema, ki ga poda uporabnik, se ne sme prepisati z id-jem generatorja (»splitHlajenje«); brez id-ja velja ta.
+     */
+    public function testIdSistema(): void
+    {
+        $sistem = new SplitHladilniOHTSistem(json_decode(
+            '{"id":"HLA","idCone":"Cona1","vrsta":"splitHlajenje","nazivnaMoc":3.5,"EER":4}'
+        ));
+        $this->assertSame('HLA', $sistem->id);
+        $this->assertSame('splitHlajenje', $sistem->generatorji[0]->id);
+        $this->assertSame(['splitHlajenje'], $sistem->hlajenje->generatorji);
+
+        $sistem = new SplitHladilniOHTSistem(json_decode(
+            '{"idCone":"Cona1","vrsta":"splitHlajenje","nazivnaMoc":3.5,"EER":4}'
+        ));
+        $this->assertSame('splitHlajenje', $sistem->id);
+        $this->assertSame('splitHlajenje', $sistem->generatorji[0]->id);
+    }
+
     public function testMultiSplitHlajenje(): void
     {
         /** @var array $coneIn */

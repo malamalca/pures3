@@ -631,6 +631,7 @@
             <td class="w-20 center"><?= $this->numFormat($stavba->Y_Hnd, 1) ?></td>
         </tr>
     </table>
+    <?= $this->element('elements' . DS . 'opozoriloQHnd') ?>
 <?php
     }
 ?>

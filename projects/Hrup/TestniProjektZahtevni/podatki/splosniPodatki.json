@@ -1,0 +1,26 @@
+{
+    "stavba": {
+        "naziv": "Testni Projekt - zahtevni izračun",
+        "lokacija": "Mestna cesta 12",
+        "KO": "Ljubljana",
+        "parcele": [
+            "123/4"
+        ],
+        "klasifikacija": "11100"
+    },
+    "zunanjiHrup": {
+        "kazalciHrupa": "obmocje",
+        "obmocje": "III"
+    },
+    "investitorji": [
+        {
+            "naziv": "Janez Novak",
+            "naslov": "Mestna cesta 12, 1000 Ljubljana"
+        }
+    ],
+    "vodjaProjektiranja": "Franc Pavlin, udia, ZAPS 1122",
+    "projektant": "ARHIM d.o.o., Slakova ulica 36, 8210 Trebnje",
+    "izdelovalec": "Franc Pavlin, udia, ZAPS 1122",
+    "stevilkaElaborata": "2023-02",
+    "datum": "november 2026"
+}

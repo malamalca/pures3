@@ -16,6 +16,7 @@
             "odmevniCas" : {"type": "number"},
             "Lzunaj" : {"type": "number"},
             "Lmax" : {"type": "number"},
+            "model": {"enum": ["poenostavljen", "podroben"]},
             "fasade": {
                 "type": "array",
                 "items": {

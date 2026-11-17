@@ -45,3 +45,11 @@ Skladnost z validacijskimi testi je opisana v [ločeni datoteki](docs/TSG-1-004-
 ## Podajanje oken in vrat
 
 Načini podajanja oken in vrat (delež okvirja, mere stekla, zunanja mera) so opisani v [ločeni datoteki](docs/Okna-vnos-podatkov.md).
+
+## Podajanje fotovoltaike
+
+Načini podajanja fotonapetostnih sistemov (na stavbi, na isti transformatorski postaji, oddaljeni z lastniškim deležem), faktor ujemanja f<sub>match</sub> in k<sub>exp</sub> so opisani v [ločeni datoteki](docs/Fotovoltaika-vnos-podatkov.md).
+
+## Soproizvodnja toplote in električne energije (SPTE)
+
+SPTE še ni podprt. Predlog zasnove (TSG-1-004 t. 10.11, PURES-3 14. člen) je v [ločeni datoteki](docs/SPTE-zasnova.md).

@@ -333,6 +333,10 @@
     </tr>
 <?php
     } else {
+        // 6. odstavek 11. člena: pri prekoračitvi Q'H,nd,dov,kor,an nad 20 % kompenzacija z YH,nd ni
+        // dopustna, zato stavba ne ustreza ne glede na E'Ptot,kor,an (enako kot kazalniki.php)
+        $energijaUstreza = $stavba->dovoljenaKorigiranaSpecificnaPrimarnaEnergija >
+            $stavba->korigiranaSpecificnaPrimarnaEnergija && ($stavba->prekoracitevQHndDopustna ?? true);
 ?>
     <tr>
         <td>Dovoljena specifična potrebna skupna primarna energija</td>
@@ -351,8 +355,8 @@
         <td>Ustreza minimalni zahtevi </td>
         <td></td>
         <td class="center">
-            <b class="<?= $stavba->dovoljenaKorigiranaSpecificnaPrimarnaEnergija > $stavba->korigiranaSpecificnaPrimarnaEnergija ? 'green' : 'red' ?>">
-            <?= $stavba->dovoljenaKorigiranaSpecificnaPrimarnaEnergija > $stavba->korigiranaSpecificnaPrimarnaEnergija ? 'DA' : 'NE' ?>
+            <b class="<?= $energijaUstreza ? 'green' : 'red' ?>">
+            <?= $energijaUstreza ? 'DA' : 'NE' ?>
             </b>
         </td>
     </tr>

@@ -68,4 +68,126 @@ final class FotonapetostniSistemTest extends TestCase
             array_map(fn($el) => (int)round($el), $pv->porabljenaEnergija)
         );
     }
+
+    /**
+     * Pripravi PV sistem in okolje, pri katerem mesečna proizvodnja ustreza podanim vrednostim.
+     *
+     * @param array $proizvodnja Mesečna proizvodnja [kWh]
+     * @param array $dodatno Dodatni konfiguracijski parametri
+     * @return array
+     */
+    private function pvInOkolje(array $proizvodnja, array $dodatno): array
+    {
+        $cfg = (object)array_merge([
+            'id' => 'PV', 'orientacija' => 'J', 'naklon' => 30, 'povrsina' => 1,
+            'vrsta' => 'polikristalne', 'vgradnja' => 'dobroPrezracevani',
+        ], $dodatno);
+        $pv = new FotonapetostniSistem($cfg);
+
+        $kpk = $pv->vrsta->koeficientMoci();
+        $fperf = $pv->vgradnja->koeficientVgradnje();
+        $obsevanje = [];
+        foreach (array_keys(Calc::MESECI) as $mesec) {
+            $obsevanje[$mesec] = $proizvodnja[$mesec] * 1000 / (Calc::steviloDni($mesec) * $kpk * $fperf);
+        }
+        $okolje = new \stdClass();
+        $okolje->obsevanje = [(object)['orientacija' => 'J', 'naklon' => 30, 'obsevanje' => $obsevanje]];
+
+        return [$pv, $okolje];
+    }
+
+    /**
+     * TSG-1-004:2022, t. 9.3 (1) in tab. 9.4: povezava z omrežjem brez baterije ne pomeni fmatch,m = 1.
+     * Presežek se odda v omrežje.
+     */
+    public function testOmrezjeBrezBaterijeUpostevaFaktorUjemanja(): void
+    {
+        $proizvodnja = [136, 213, 323, 400, 469, 470, 517, 478, 357, 229, 120, 98];
+        $poraba = [148, 123, 106, 89, 77, 72, 79, 78, 78, 105, 130, 149];
+
+        [$pv, $okolje] = $this->pvInOkolje($proizvodnja, ['oddajaVOmrezje' => true]);
+        $pv->analiza($poraba, $okolje);
+
+        $this->assertTrue($pv->vplivUjemanja);
+        $this->assertEquals(
+            [0.5, 0.57, 0.7, 0.79, 0.84, 0.85, 0.85, 0.84, 0.79, 0.62, 0.5, 0.54],
+            array_map(fn($el) => round($el, 2), $pv->faktorUjemanja)
+        );
+        foreach (array_keys(Calc::MESECI) as $mesec) {
+            $this->assertEqualsWithDelta(
+                $pv->proizvedenaElektricnaEnergija[$mesec] - $pv->porabljenaEnergija[$mesec],
+                $pv->oddanaElektricnaEnergija[$mesec],
+                1e-9
+            );
+        }
+        $this->assertEqualsWithDelta(
+            array_sum($proizvodnja),
+            $pv->proizvedenaEnergijaPoEnergentih['sonce'],
+            1e-6
+        );
+    }
+
+    public function testBaterijaAliHranilnikToploteFaktorUjemanja1(): void
+    {
+        $proizvodnja = array_fill(0, 12, 100);
+        $poraba = array_fill(0, 12, 80);
+
+        foreach (['vgrajenHranilnik', 'ogrevanjeTSV'] as $parameter) {
+            [$pv, $okolje] = $this->pvInOkolje($proizvodnja, ['oddajaVOmrezje' => true, $parameter => true]);
+            $pv->analiza($poraba, $okolje);
+
+            $this->assertFalse($pv->vplivUjemanja, $parameter);
+            $this->assertEquals(array_fill(0, 12, 1), $pv->faktorUjemanja, $parameter);
+            $this->assertEqualsWithDelta(80 * 12, array_sum($pv->porabljenaEnergija), 1e-6, $parameter);
+            $this->assertEqualsWithDelta(20 * 12, array_sum($pv->oddanaElektricnaEnergija), 1e-6, $parameter);
+        }
+    }
+
+    /**
+     * PURES-3, 14. člen, 3. odstavek: stavbi se pripiše lastniški delež proizvodnje.
+     */
+    public function testLastniskiDelez(): void
+    {
+        $proizvodnja = array_fill(0, 12, 100);
+        [$pv, $okolje] = $this->pvInOkolje($proizvodnja, [
+            'lokacija' => 'oddaljen',
+            'lastnistvo' => (object)['vrsta' => 'solastnik', 'delez' => 0.4, 'opis' => 'pogodba'],
+        ]);
+        $pv->analiza(array_fill(0, 12, 1000), $okolje);
+
+        $this->assertEqualsWithDelta(0.4 * 1200, array_sum($pv->proizvedenaElektricnaEnergija), 1e-6);
+        $this->assertSame('solastnik', $pv->lastnistvoVrsta);
+        $this->assertSame('oddaljen', $pv->lokacija->value);
+        $this->assertStringContainsString('14. člen, 3. odstavek', $pv->lokacijaPravnaPodlaga);
+    }
+
+    public function testIstaTPBrezLastnistva(): void
+    {
+        [$pv, $okolje] = $this->pvInOkolje(array_fill(0, 12, 100), ['lokacija' => 'istaTP']);
+        $pv->analiza(array_fill(0, 12, 1000), $okolje);
+
+        $this->assertEqualsWithDelta(1200, array_sum($pv->proizvedenaElektricnaEnergija), 1e-6);
+        $this->assertStringContainsString('14. člen, 2. odstavek, 4. alineja', $pv->lokacijaPravnaPodlaga);
+    }
+
+    public function testOddaljenBrezLastnistvaNiDovoljen(): void
+    {
+        $this->expectException(\Exception::class);
+        $this->pvInOkolje(array_fill(0, 12, 100), ['lokacija' => 'oddaljen']);
+    }
+
+    public function testNapacenDelez(): void
+    {
+        $this->expectException(\Exception::class);
+        $this->pvInOkolje(array_fill(0, 12, 100), ['lastnistvo' => (object)['delez' => 1.5]]);
+    }
+
+    public function testBrezPorabeNiDeljenjaZNic(): void
+    {
+        [$pv, $okolje] = $this->pvInOkolje(array_fill(0, 12, 100), ['oddajaVOmrezje' => true]);
+        $pv->analiza(array_fill(0, 12, 0), $okolje);
+
+        $this->assertEqualsWithDelta(0, array_sum($pv->porabljenaEnergija), 1e-9);
+        $this->assertEqualsWithDelta(1200, array_sum($pv->oddanaElektricnaEnergija), 1e-6);
+    }
 }

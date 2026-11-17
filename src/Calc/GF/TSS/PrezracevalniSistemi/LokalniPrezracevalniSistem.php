@@ -43,8 +43,7 @@ class LokalniPrezracevalniSistem extends PrezracevalniSistem
     public function analiza($potrebnaEnergija, $cona, $okolje, $params = [])
     {
         foreach (array_keys(Calc::MESECI) as $mesec) {
-            $stDni = Calc::steviloDni($mesec);
-            $stUr = $stDni * 24;
+            $stUr = $this->steviloUrDelovanja($mesec);
 
             $this->potrebnaElektricnaEnergija[$mesec] = 0;
             $this->potrebnaEnergija[$mesec] = $stUr *

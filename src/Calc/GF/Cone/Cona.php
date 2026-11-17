@@ -712,7 +712,9 @@ class Cona
         if (!is_null($this->TSV)) {
             $this->skupnaEnergijaTSV = 0;
             foreach (array_keys(Calc::MESECI) as $mesec) {
-                $this->energijaTSV[$mesec] = $this->klasifikacijaCone->izracunTSVZaMesec($mesec, $this);
+                $this->energijaTSV[$mesec] = isset($this->TSV->projektnaDnevnaKolicina) ?
+                    $this->izracunProjektneTSVZaMesec($mesec) :
+                    $this->klasifikacijaCone->izracunTSVZaMesec($mesec, $this);
                 $this->skupnaEnergijaTSV += $this->energijaTSV[$mesec];
             }
         } else {
@@ -720,6 +722,27 @@ class Cona
                 $this->energijaTSV[$mesec] = 0;
             }
         }
+    }
+
+    /**
+     * Potrebna toplota za TSV iz projektne dnevne količine vode za celo cono.
+     *
+     * Kadar je podan TSV->projektnaDnevnaKolicina [l/dan], ta povozi normativno
+     * vrednost po TSG-1-004 (tabela 8.11.1 oz. 8.11 za stanovanjske stavbe).
+     * Q_W = 0,001 · V_d · c_w (4,2/3,6 Wh/(l·K)) · (θ_w,h − θ_w,c) · dni uporabe v mesecu.
+     *
+     * @param int $mesec Številka meseca
+     * @return float
+     */
+    public function izracunProjektneTSVZaMesec(int $mesec): float
+    {
+        $toplaVodaT = $this->TSV->toplaVodaT ?? $this->klasifikacijaCone->toplaVodaT;
+        $hladnaVodaT = $this->TSV->hladnaVodaT ?? $this->klasifikacijaCone->hladnaVodaT;
+        $dniNaTeden = $this->TSV->dniUporabeNaTeden ?? 7;
+        $stDni = Calc::steviloDni($mesec) * $dniNaTeden / 7;
+
+        return 0.001 * $this->TSV->projektnaDnevnaKolicina * 4.2 / 3.6 *
+            ($toplaVodaT - $hladnaVodaT) * $stDni;
     }
 
     /**

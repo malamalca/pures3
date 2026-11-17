@@ -110,7 +110,7 @@ class IzracunKonstrukcij extends Command
         }
 
         if (count($args) > 0 && in_array('--pdf', $args)) {
-            $this->pdfIzvoz($projectId);
+            $this->pdfIzvoz($projectId, $splosniPodatki);
         }
     }
 
@@ -118,9 +118,10 @@ class IzracunKonstrukcij extends Command
      * Rutina za izvod pdf s konstrukcijami
      *
      * @param string $projectId Project id.
+     * @param \stdClass|null $splosniPodatki Splosni podatki projekta.
      * @return void
      */
-    private function pdfIzvoz($projectId)
+    private function pdfIzvoz($projectId, $splosniPodatki = null)
     {
         $pdfEngine = Configure::read('PDF.engine');
         $pdfLayout = Configure::read('PDF.' . $pdfEngine . '.layout');
@@ -139,11 +140,13 @@ class IzracunKonstrukcij extends Command
             $pdf->newPage((string)$view->render('Konstrukcije', 'view'));
         }
 
+        $imeElaborata = App::nazivVImeDatoteke($splosniPodatki->stavba->naziv ?? null);
+
         $pdfFolder = App::getProjectFolder('Pures', $projectId, 'pdf');
         if (!is_dir($pdfFolder)) {
             mkdir($pdfFolder, 0777, true);
         }
 
-        $pdf->saveAs($pdfFolder . 'PuresKonstrukcije.pdf');
+        $pdf->saveAs($pdfFolder . 'PuresKonstrukcije' . $imeElaborata . '.pdf');
     }
 }

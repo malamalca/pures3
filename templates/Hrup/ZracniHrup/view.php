@@ -111,8 +111,8 @@
             <?= $this->numFormat($dodatniSloj->dR, 0) ?> dB 
             (
                 m'=<?= $this->numFormat($dodatniSloj->povrsinskaMasa, 1) ?> kg/m²
-                <?php if ($dodatniSloj->vrsta == 'elasticen') echo ', s<sub>D</sub>=' . $this->numFormat($dodatniSloj->dinamicnaTogost, 1) . ' MN/m³'; ?>
-                <?php if ($dodatniSloj->vrsta == 'nepritrjen') echo ', d=' . $this->numFormat($dodatniSloj->sirinaMedprostora, 1) . ' m'; ?>
+                <?php if ($dodatniSloj->vrsta == 'elasticen' && isset($dodatniSloj->dinamicnaTogost)) echo ', s<sub>D</sub>=' . $this->numFormat($dodatniSloj->dinamicnaTogost, 1) . ' MN/m³'; ?>
+                <?php if ($dodatniSloj->vrsta == 'nepritrjen' && isset($dodatniSloj->sirinaMedprostora)) echo ', d=' . $this->numFormat($dodatniSloj->sirinaMedprostora, 1) . ' m'; ?>
             )
         </td>
     </tr>

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Calc\GF\TSS\FotonapetostniSistemi;
 
+use App\Calc\GF\TSS\FotonapetostniSistemi\Izbire\LokacijaSistema;
 use App\Calc\GF\TSS\FotonapetostniSistemi\Izbire\VrstaSoncnihCelic;
 use App\Calc\GF\TSS\FotonapetostniSistemi\Izbire\VrstaVgradnje;
 use App\Calc\GF\TSS\TSSVrstaEnergenta;
@@ -28,6 +29,16 @@ class FotonapetostniSistem
     public bool $ogrevanjeTSV;
     public bool $vplivUjemanja;
     public bool $referencnaStavba = false;
+
+    public LokacijaSistema $lokacija = LokacijaSistema::Stavba;
+    public string $lokacijaNaziv = '';
+    public string $lokacijaPravnaPodlaga = '';
+    public ?string $opisLokacije = null;
+
+    // lastništvo elektrarne (PURES-3, 14. člen, 3. odstavek): vrsta (lastnik/solastnik), delež in opis dokazil
+    public ?string $lastnistvoVrsta = null;
+    public float $delezLastnistva = 1;
+    public ?string $lastnistvoOpis = null;
 
     public float $nazivnaMoc;
 
@@ -75,6 +86,37 @@ class FotonapetostniSistem
 
         $this->kontrolniFaktor = (float)($config->kontrolniFaktor ?? 1);
 
+        $this->lokacija = LokacijaSistema::from($config->lokacija ?? 'stavba');
+        $this->lokacijaNaziv = $this->lokacija->naziv();
+        $this->lokacijaPravnaPodlaga = $this->lokacija->pravnaPodlaga();
+        $this->opisLokacije = isset($config->opisLokacije) ? (string)$config->opisLokacije : null;
+
+        if (isset($config->lastnistvo)) {
+            $this->lastnistvoVrsta = $config->lastnistvo->vrsta ?? 'lastnik';
+            if (!in_array($this->lastnistvoVrsta, ['lastnik', 'solastnik'], true)) {
+                throw new \Exception(sprintf(
+                    'Fotonapetostni sistem "%s": neznana vrsta lastništva "%s".',
+                    $this->id,
+                    $this->lastnistvoVrsta
+                ));
+            }
+            $this->delezLastnistva = (float)($config->lastnistvo->delez ?? 1);
+            if ($this->delezLastnistva <= 0 || $this->delezLastnistva > 1) {
+                throw new \Exception(sprintf(
+                    'Fotonapetostni sistem "%s": delež lastništva mora biti večji od 0 in največ 1.',
+                    $this->id
+                ));
+            }
+            $this->lastnistvoOpis = isset($config->lastnistvo->opis) ? (string)$config->lastnistvo->opis : null;
+        }
+        if ($this->lokacija == LokacijaSistema::Oddaljen && is_null($this->lastnistvoVrsta)) {
+            throw new \Exception(sprintf(
+                'Fotonapetostni sistem "%s": oddaljeni sistem se po 14. členu (3) PURES-3 upošteva le z ' .
+                'lastniškim ali solastniškim deležem (podatek "lastnistvo").',
+                $this->id
+            ));
+        }
+
         $this->vrsta = VrstaSoncnihCelic::from($config->vrsta ?? 'monokristalne');
         $this->koeficientMoci = $config->koeficientMoci ?? $this->vrsta->koeficientMoci();
 
@@ -93,10 +135,12 @@ class FotonapetostniSistem
         $this->vgrajenHranilnik = (bool)($config->vgrajenHranilnik ?? false);
         $this->ogrevanjeTSV = (bool)($config->ogrevanjeTSV ?? false);
 
-        // Za referenčno stavbo je faktor ujemanja fmatch vedno 1 (TSG, tab. 11.4 in t. 9), zato se
-        // samooskrbni faktor ujemanja ne računa.
+        // TSG-1-004:2022, t. 9.3 (1) in tab. 9.4: fmatch,m = 1 le, kadar se proizvedena električna energija
+        // shranjuje v baterijah (vsaj 0,1 kWh/m² Ause) oziroma se porablja za toploto s hranilnikom
+        // (vsaj 75 % dnevne rabe). Sama priključitev na omrežje ne zadošča: presežek se odda,
+        // v stavbi porabljena energija pa se zmanjša s faktorjem ujemanja.
+        // Za referenčno stavbo je faktor ujemanja fmatch vedno 1 (TSG, tab. 11.4 in t. 9).
         $this->vplivUjemanja =
-            $this->oddajaVOmrezje == false &&
             $this->vgrajenHranilnik == false &&
             $this->ogrevanjeTSV == false &&
             $this->referencnaStavba == false;
@@ -131,10 +175,14 @@ class FotonapetostniSistem
             }
             $solarnoObsevanje = $stDni * $solarnoObsevanje[$mesec] / 1000;
 
+            // pri solastništvu se stavbi pripiše le lastniški delež proizvodnje
             $this->proizvedenaElektricnaEnergija[$mesec] = $this->povrsina * $solarnoObsevanje *
-                $this->koeficientMoci * $this->vgradnja->koeficientVgradnje();
+                $this->koeficientMoci * $this->vgradnja->koeficientVgradnje() * $this->delezLastnistva;
 
-            if ($this->vplivUjemanja) {
+            if (
+                $this->vplivUjemanja &&
+                $this->proizvedenaElektricnaEnergija[$mesec] > 0 && $this->potrebnaEnergija[$mesec] > 0
+            ) {
                 $this->faktorUjemanja[$mesec] = (
                     $this->proizvedenaElektricnaEnergija[$mesec] / $this->potrebnaEnergija[$mesec] +
                     $this->potrebnaEnergija[$mesec] / $this->proizvedenaElektricnaEnergija[$mesec] - 1

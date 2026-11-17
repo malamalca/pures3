@@ -68,8 +68,7 @@ class CentralniPrezracevalniSistem extends PrezracevalniSistem
             $this->skupnaPotrebnaEnergija = 0;
         }
         foreach (array_keys(Calc::MESECI) as $mesec) {
-            $stDni = Calc::steviloDni($mesec);
-            $stUr = $stDni * 24;
+            $stUr = $this->steviloUrDelovanja($mesec);
 
             $this->potrebnaElektricnaEnergija[$mesec] = 0;
             $this->potrebnaEnergija[$mesec] = $stUr *

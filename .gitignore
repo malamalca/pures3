@@ -12,6 +12,7 @@
 #!/projects/Pures/TestniProjekt2
 /projects/Hrup/*
 !/projects/Hrup/TestniProjekt
+!/projects/Hrup/TestniProjektZahtevni
 
 /vendor/*
 /.phpunit.cache/*

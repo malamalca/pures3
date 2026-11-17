@@ -1,0 +1,82 @@
+[
+    {
+        "id": "T.1",
+        "naziv": "Testna konstrukcija",
+        "idDodatnegaSloja": "estrih",
+        "Lnweq": 76.22504449064593,
+        "Lnw": 45,
+        "Lntw": 42.78151250383644,
+        "minLnw": 50,
+        "f0": 50.59644256269407,
+        "deltaL": 33,
+        "K": 2,
+        "prostorninaSprejemnegaProstora": 50,
+        "povrsinskaMasaStranskihElementov": 145,
+        "konstrukcija": {
+            "id": "T.1",
+            "naziv": "Talna konstrukcija - AB 14 cm s plavajočim estrihom",
+            "tip": "horizontalna",
+            "tipKonstrukcije": "zahtevna",
+            "povrsinskaMasa": 322,
+            "lastnosti": {
+                "gostota": 2300,
+                "hitrostLongitudinalnihValov": 3500,
+                "faktorNotranjegaDusenja": 0.006,
+                "debelina": 0.14
+            },
+            "R": {
+                "50": 34.679014698092615,
+                "63": 34.74377855599483,
+                "80": 33.32586926031732,
+                "100": 29.308537071112806,
+                "125": 30.067615038143337,
+                "160": 32.38567165915579,
+                "200": 35.69893575900657,
+                "250": 39.69088332028696,
+                "315": 43.16896540491861,
+                "400": 46.41256910011496,
+                "500": 49.24851665517306,
+                "630": 52.052469590683145,
+                "800": 54.84548566085458,
+                "1000": 57.37744602271114,
+                "1250": 59.84625127384784,
+                "1600": 62.511590667021785,
+                "2000": 64.86549990763092,
+                "2500": 67.16937135004324,
+                "3150": 69.50480093011063,
+                "4000": 71.8669290547997,
+                "5000": 73.0491540722899
+            },
+            "Rw": 50,
+            "dR": 10,
+            "Roktave": {
+                "63": 34.2,
+                "125": 30.4,
+                "250": 38.5,
+                "500": 48.6,
+                "1000": 56.9,
+                "2000": 64.4,
+                "4000": 71.2
+            },
+            "dRspekter": [],
+            "RSkupaj": [],
+            "RoktaveSkupaj": [],
+            "opozorila": [
+                "Dodatni sloj \"estrih\" nima spektra dR; spekter konstrukcije z dodatnimi sloji ni izračunan."
+            ],
+            "C": -1,
+            "Ctr": -7,
+            "Lnw": 76.22504449064593,
+            "dodatniSloji": [
+                {
+                    "id": "estrih",
+                    "vrsta": "elasticen",
+                    "naziv": "estrih",
+                    "povrsinskaMasa": 80,
+                    "dinamicnaTogost": 8,
+                    "dR": 10
+                }
+            ]
+        }
+    }
+]

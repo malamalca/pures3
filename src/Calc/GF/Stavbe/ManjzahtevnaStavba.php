@@ -34,12 +34,25 @@ class ManjzahtevnaStavba extends Stavba
     public float $specEnergijaNavlazevanje = 0;
     public float $specEnergijaRazvlazevanje = 0;
 
+    /**
+     * Šesti odstavek 11. člena pravilnika: največja dovoljena prekoračitev
+     * Q'H,nd,dov,kor,an energetsko manj zahtevne stavbe (delež).
+     */
+    public const NAJVECJA_PREKORACITEV_QHND = 0.2;
+
     public float $dovoljenaSpecLetnaToplota = 25;
+    public float $najvecjaSpecLetnaToplota = 30;
     public float $dovoljenSpecKoeficientTransmisijskihIzgub = 25;
 
     public float $neutezenaDovedenaEnergija = 0;
     public float $utezenaDovedenaEnergija = 0;
     public float $skupnaPrimarnaEnergija = 0;
+    // TSG-1-004:2022, t. 9.2 (2), korak A: skupna primarna energija brez odbitka oddanih energentov
+    // (osnova za ROVE = E_Pren,an / E_Ptot,an)
+    public float $skupnaPrimarnaEnergijaKorakA = 0;
+    // PURES-3, 14. člen, 3. odstavek: prispevek oddaljenih sistemov OVE (lastniški delež), le za ROVE
+    public float $obnovljivaPrimarnaEnergijaOddaljeni = 0;
+    public float $skupnaPrimarnaEnergijaOddaljeni = 0;
     public float $neobnovljivaPrimarnaEnergija = 0;
     public float $obnovljivaPrimarnaEnergija = 0;
     public float $izpustCO2 = 0;
@@ -49,6 +62,11 @@ class ManjzahtevnaStavba extends Stavba
     public float $skupnaProizvedenaElektricnaEnergija = 0;
 
     public float $skupnaOddanaToplota = 0;
+
+    // vsota k_exp · E_exp,el za oddano električno energijo (za tehtan k_exp v izvozu)
+    private float $utezenaOddanaElektricnaEnergija = 0;
+    // vsota k_exp · E_exp · f_Ptot, odšteta od skupne primarne energije (korak B)
+    private float $odstetaOddanaPrimarnaEnergija = 0;
 
     public float $faktorUjemanja = 0;
 
@@ -114,6 +132,7 @@ class ManjzahtevnaStavba extends Stavba
         $this->specEnergijaRazvlazevanje = $this->skupnaEnergijaRazvlazevanje / $this->ogrevanaPovrsina;
 
         $this->dovoljenaSpecLetnaToplota = 25 * $this->X_Hnd();
+        $this->najvecjaSpecLetnaToplota = $this->dovoljenaSpecLetnaToplota * (1 + self::NAJVECJA_PREKORACITEV_QHND);
 
         $this->povprecnaLetnaTemp = $okolje->povprecnaLetnaTemp < 7 ? 7 :
             ($okolje->povprecnaLetnaTemp > 11 ? 11 : $okolje->povprecnaLetnaTemp);
@@ -140,6 +159,25 @@ class ManjzahtevnaStavba extends Stavba
         $faktorjiUjemanja = [];
 
         foreach ($this->sistemi as $sistem) {
+            // PURES-3, 14. člen, 3. odstavek: oddaljeni sistem OVE z lastniškim ali solastniškim deležem
+            // se upošteva le pri dokazovanju ROVEmin; E_Ptot,an zajema le energijo v, na, ob stavbi
+            // ali v njeni neposredni bližini (TSG-1-004:2022, t. 9.2).
+            if (($sistem->tss ?? null) == 'fotovoltaika' && ($sistem->lokacija ?? 'stavba') == 'oddaljen') {
+                $skupine = [
+                    (array)($sistem->energijaPoEnergentih ?? []),
+                    (array)($sistem->proizvedenaEnergijaPoEnergentih ?? []),
+                ];
+                foreach ($skupine as $energijePoEnergentih) {
+                    foreach ($energijePoEnergentih as $energent => $energija) {
+                        $this->obnovljivaPrimarnaEnergijaOddaljeni +=
+                            $energija * TSSVrstaEnergenta::from($energent)->utezniFaktor('ren');
+                        $this->skupnaPrimarnaEnergijaOddaljeni +=
+                            $energija * TSSVrstaEnergenta::from($energent)->utezniFaktor('tot');
+                    }
+                }
+                continue;
+            }
+
             if (isset($sistem->tsv)) {
                 $skupnaDovedenaEnergijaOgrHlaTsv += $this->skupnaEnergijaTSV;
             }
@@ -241,14 +279,24 @@ class ManjzahtevnaStavba extends Stavba
 
             if (isset($sistem->oddanaEnergijaPoEnergentih)) {
                 foreach ((array)$sistem->oddanaEnergijaPoEnergentih as $energent => $energija) {
-                    $this->skupnaPrimarnaEnergija -=
-                        $energija * $this->k_exp('elektrika', $this->year) *
-                        TSSVrstaEnergenta::from($energent)->utezniFaktor('tot');
+                    // PURES-3, Priloga 1, tabela 13: oddana toplota 1,0; električna energija 1,0 do 1. 1. 2026
+                    // in 0,8 od 1. 1. 2026 (leto iz datuma projekta); iz sistema z baterijami 1,0.
+                    if ($energent == TSSVrstaEnergenta::Elektrika->value) {
+                        $vrstaKexp = empty($sistem->vgrajenHranilnik) ? 'elektrika' : 'elektrikaSHranilnikom';
+                    } else {
+                        $vrstaKexp = 'toplota';
+                    }
+                    $kExp = $this->k_exp($vrstaKexp, $this->year);
+
+                    $odbitek = $energija * $kExp * TSSVrstaEnergenta::from($energent)->utezniFaktor('tot');
+                    $this->skupnaPrimarnaEnergija -= $odbitek;
+                    $this->odstetaOddanaPrimarnaEnergija += $odbitek;
 
                     $this->izpustCO2 -= $energija * TSSVrstaEnergenta::from($energent)->faktorIzpustaCO2();
 
                     if ($energent == TSSVrstaEnergenta::Elektrika->value) {
                         $this->skupnaOddanaElektricnaEnergija += $energija;
+                        $this->utezenaOddanaElektricnaEnergija += $kExp * $energija;
                     }
                 }
             }
@@ -262,16 +310,20 @@ class ManjzahtevnaStavba extends Stavba
             $this->faktorUjemanja = array_sum($faktorjiUjemanja) / count($faktorjiUjemanja);
         }
 
-        if ($this->skupnaPrimarnaEnergija == 0.0) {
+        // korak A (TSG 9.2 (2)): vsa dovedena ter v, na, ob stavbi ali v bližini proizvedena energija,
+        // brez odbitka oddanih energentov (ta se upošteva le v koraku B za E_Ptot,an)
+        $this->skupnaPrimarnaEnergijaKorakA = $this->skupnaPrimarnaEnergija + $this->odstetaOddanaPrimarnaEnergija;
+
+        if ($this->skupnaPrimarnaEnergija == 0.0 && $this->skupnaPrimarnaEnergijaKorakA == 0.0) {
             return;
         }
 
-        if ($this->skupnaPrimarnaEnergija < 0) {
-            // če je fotovoltaika je skupnaPrimarna energija LAHKO manjša kot nič
-            //$this->ROVE = ($this->obnovljivaPrimarnaEnergija - $this->skupnaPrimarnaEnergija) / (-$this->skupnaPrimarnaEnergija) * 100;
-            $this->ROVE = 100;
+        $skupnaZaROVE = $this->skupnaPrimarnaEnergijaKorakA + $this->skupnaPrimarnaEnergijaOddaljeni;
+        if ($skupnaZaROVE > 0) {
+            $this->ROVE = ($this->obnovljivaPrimarnaEnergija + $this->obnovljivaPrimarnaEnergijaOddaljeni) /
+                $skupnaZaROVE * 100;
         } else {
-            $this->ROVE = $this->obnovljivaPrimarnaEnergija / $this->skupnaPrimarnaEnergija * 100;
+            $this->ROVE = 100;
         }
         if ($this->ROVE > 100) {
             $this->ROVE = 100;
@@ -315,11 +367,16 @@ class ManjzahtevnaStavba extends Stavba
         $stavba->Y_Hnd = $this->Y_Hnd();
         $stavba->Y_ROVE = $this->Y_ROVE();
         $stavba->roveKompenzacijaDopustna = $this->roveKompenzacijaDopustna();
+        $stavba->prekoracitevQHndDopustna = $this->prekoracitevQHndDopustna();
 
         $stavba->X_OVE = $this->X_OVE($this->year);
         $stavba->X_p = $this->X_p($this->year);
 
-        $stavba->k_exp = $this->k_exp('elektrika', $this->year);
+        // k_exp za oddano električno energijo: tehtano po sistemih (z/brez baterij),
+        // brez oddaje pa vrednost po datumu projekta za sistem brez baterij
+        $stavba->k_exp = $this->skupnaOddanaElektricnaEnergija > 0 ?
+            $this->utezenaOddanaElektricnaEnergija / $this->skupnaOddanaElektricnaEnergija :
+            $this->k_exp('elektrika', $this->year);
 
         return $stavba;
     }
@@ -441,6 +498,18 @@ class ManjzahtevnaStavba extends Stavba
     public function roveKompenzacijaDopustna()
     {
         return $this->ROVE >= $this->minROVE / 2;
+    }
+
+    /**
+     * Šesti odstavek 11. člena pravilnika: kadar Q'H,nd,dov,kor,an ni mogoče izpolniti,
+     * je dovoljena prekoračitev tega kazalnika največ 20 % (s kompenzacijskim faktorjem YH,nd).
+     * Pri večji prekoračitvi kompenzacija ni dopustna in stavba zahtev ne izpolnjuje.
+     *
+     * @return bool
+     */
+    public function prekoracitevQHndDopustna(): bool
+    {
+        return $this->specLetnaToplota <= $this->najvecjaSpecLetnaToplota;
     }
 
     /**

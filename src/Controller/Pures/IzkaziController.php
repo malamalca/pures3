@@ -64,6 +64,12 @@ class IzkaziController extends Controller
                         }
                     }
                 }
+                // Sistem brez energije za dani namen (npr. hlajenje 0 kWh) nima energentov: seznam mora kljub temu obstajati
+                foreach (['ogrevanje', 'tsv', 'hlajenje'] as $namen) {
+                    if (in_array($namen, $vgrajeniSistemi, true)) {
+                        $energentiSistema[$namen] ??= [];
+                    }
+                }
                 if (isset($energentiSistema['ogrevanje'])) {
                     $energentiSistema['ogrevanje'] = array_unique($energentiSistema['ogrevanje']);
                 }
