@@ -67,15 +67,18 @@
             $konstrukcije = array_combine(array_map(fn($k) => $k->id, $ntKons), $ntKons);
             foreach ($cona->ovoj->netransparentneKonstrukcije as $elementOvoja) {
                 $konstrukcija = $konstrukcije[$elementOvoja->idKonstrukcije];
+                // Kljukica upošteva temperaturni korekcijski faktor b (U·b); prikazan ostane U elementa.
+                $Ub = round($elementOvoja->U * ($elementOvoja->b ?? 1), 2);
+                $ustrezaUb = $Ub <= $konstrukcija->TSG->Umax;
     ?>
     <tr>
         <td class="w-5 center"><?= $i+1 ?></td>
         <td class="w-65"><?= h($konstrukcija->id) ?> - <?= h($konstrukcija->naziv) ?></td>
         <td class="w-20 center"><?= $this->numFormat($elementOvoja->U, 2) ?></td>
         <td class="w-10 center">
-            <span title="U < <?= $this->numFormat($konstrukcija->TSG->Umax, 2) ?>">
-            <b class="<?= round($elementOvoja->U, 2) <= $konstrukcija->TSG->Umax ? 'green' : 'red' ?>">
-            <?= round($elementOvoja->U, 2) <= $konstrukcija->TSG->Umax ? '&#10003;' : '&#10006;' ?>
+            <span title="U<?= ($elementOvoja->b ?? 1) != 1 ? '·b = ' . $this->numFormat($Ub, 2) : '' ?> < <?= $this->numFormat($konstrukcija->TSG->Umax, 2) ?>">
+            <b class="<?= $ustrezaUb ? 'green' : 'red' ?>">
+            <?= $ustrezaUb ? '&#10003;' : '&#10006;' ?>
             </b></span>
         </td>
     </tr>

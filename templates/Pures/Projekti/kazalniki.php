@@ -48,7 +48,7 @@
 <?= $this->element('elements' . DS . 'opozoriloROVE') ?>
 <?= $this->element('elements' . DS . 'opozoriloQHnd') ?>
 
-<table border="1">
+<table border="1" width="100%">
     <tr>
         <td colspan="3"><h2>Vrednosti na grafičnem prikazu</h2></td>
     </tr>

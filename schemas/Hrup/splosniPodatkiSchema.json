@@ -34,6 +34,11 @@
         "projektant": {"type": "string"},
         "izdelovalec": {"type": "string"},
         "stevilkaElaborata": {"type": "string"},
+        "priloge": {
+            "type": "array",
+            "description": "Pdf datoteke, ki se pripnejo na konec elaborata. Relativne poti v mapi \"podatki\" (npr. \"priloge/izjava.pdf\").",
+            "items": {"type": "string"}
+        },
         "datum": {"type": "string"}
     }
 }

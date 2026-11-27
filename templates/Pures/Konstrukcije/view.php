@@ -19,7 +19,20 @@
         <td><?= number_format($kons->U_earth ?? $kons->U, 3) ?> W/m²K</td>
         <td>U<sub>max</sub>=</td>
         <td><?= number_format($kons->TSG->Umax, 3) ?> W/m²K</td>
-        <td class="<?= $kons->TSG->Umax >= round($kons->U_earth ?? $kons->U, 2) ? 'green' : 'red' ?>"><?= $kons->TSG->Umax >= round($kons->U_earth ?? $kons->U, 2) ? 'Ustreza' : 'Ne ustreza' ?></td>
+        <?php
+            // Ocena ustreznosti upošteva temperaturni korekcijski faktor b elementov te konstrukcije (U·b); prikazan ostane U.
+            $bKons = 1.0;
+            foreach ((array)($cone ?? []) as $conaB) {
+                foreach ((array)($conaB->ovoj->netransparentneKonstrukcije ?? []) as $elB) {
+                    if (($elB->idKonstrukcije ?? null) === $kons->id && isset($elB->b)) {
+                        $bKons = max($bKons == 1.0 ? 0.0 : $bKons, (float)$elB->b);
+                    }
+                }
+            }
+            $UbKons = round(($kons->U_earth ?? $kons->U) * $bKons, 2);
+            $ustrezaKons = $kons->TSG->Umax >= $UbKons;
+        ?>
+        <td class="<?= $ustrezaKons ? 'green' : 'red' ?>"><?= $ustrezaKons ? 'Ustreza' : 'Ne ustreza' ?><?= $bKons != 1.0 ? ' (U·b = ' . number_format($UbKons, 2) . ', b = ' . number_format($bKons, 2) . ')' : '' ?></td>
     </tr>
     
     <?php $limitfRsi = $kons->limitfRsi ?? max($okolje->minfRsi); ?>

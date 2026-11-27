@@ -3,6 +3,7 @@
 ## 2026
 
 ### Oktober–november
+- Priloge (pdf) iz splošnih podatkov se pripnejo na konec elaborata
 - Popravki za optimizacije in hrup, drobni popravki
 
 ### September

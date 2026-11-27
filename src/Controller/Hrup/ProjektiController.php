@@ -5,6 +5,7 @@ namespace App\Controller\Hrup;
 
 use App\Core\App;
 use App\Core\Controller;
+use App\Core\TechnicalReport;
 
 class ProjektiController extends Controller
 {
@@ -56,11 +57,7 @@ class ProjektiController extends Controller
 
         $porocilo = '';
         if (file_exists($sourceFilename)) {
-            //$porocilo = file_get_contents($sourceFilename);
-            ob_start();
-            require_once $sourceFilename;
-            $porocilo = ob_get_contents();
-            ob_end_clean();
+            $porocilo = TechnicalReport::read($sourceFilename);
         }
 
         App::set('porocilo', $porocilo);

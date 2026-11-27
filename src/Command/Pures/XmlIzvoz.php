@@ -5,6 +5,7 @@ namespace App\Command\Pures;
 
 use App\Core\App;
 use App\Core\Command;
+use App\Core\TechnicalReport;
 use App\Core\View;
 use App\Core\Xml;
 
@@ -68,10 +69,7 @@ class XmlIzvoz extends Command
 
         $sourceFilename = App::getProjectFolder('Pures', $projectId, 'podatki') . 'tehnicnoPorocilo.md';
         if (file_exists($sourceFilename)) {
-            ob_start();
-            require_once $sourceFilename;
-            $porocilo = ob_get_contents();
-            ob_end_clean();
+            $porocilo = TechnicalReport::read($sourceFilename);
             if (!empty($porocilo)) {
                 $export['tehnicnoPorocilo'] = $porocilo;
             }

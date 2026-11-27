@@ -43,5 +43,11 @@ return [
         'CHROME' => [
             'layout' => 'chrome',
         ],
+        // Program za pripenjanje prilog na konec elaborata. Brez nastavitve se
+        // v PATH poišče prvi izmed qpdf, pdftk in ghostscript.
+        //'merge' => [
+        //    'binary' => 'C:\bin\qpdf\bin\qpdf.exe',
+        //    'engine' => 'qpdf',
+        //],
     ],
 ];

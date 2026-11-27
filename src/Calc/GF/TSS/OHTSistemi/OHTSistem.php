@@ -53,6 +53,10 @@ abstract class OHTSistem extends TSSSistem
 
     public float $letnaUcinkovitostOgrHlaTsv = 0;
     public float $minLetnaUcinkovitostOgrHlaTsv = 0;
+    // Števec in imenovalec kazalnika ηH,W,C,an tega sistema (brez hlajenja), da jih lahko
+    // stavba sešteje v povprečje po PURES-3, 12. členu, 4. odstavku.
+    public float $koristnaToplotaOgrHlaTsv = 0;
+    public float $utezenaDovedenaEnergijaOgrHlaTsv = 0;
 
     /**
      * Class Constructor
@@ -260,6 +264,8 @@ abstract class OHTSistem extends TSSSistem
         } else {
             $this->letnaUcinkovitostOgrHlaTsv = 0;
         }
+        $this->koristnaToplotaOgrHlaTsv = $skupnaDovedenaEnergijaOgrHlaTsv;
+        $this->utezenaDovedenaEnergijaOgrHlaTsv = $utezenaDovedenaEnergijaOgrHlaTsv;
         $this->minLetnaUcinkovitostOgrHlaTsv = $this->energent->minimalniIzkoristekOgrHlaTsv();
     }
 
@@ -288,6 +294,8 @@ abstract class OHTSistem extends TSSSistem
 
         $sistem->letnaUcinkovitostOgrHlaTsv = $this->letnaUcinkovitostOgrHlaTsv;
         $sistem->minLetnaUcinkovitostOgrHlaTsv = $this->minLetnaUcinkovitostOgrHlaTsv;
+        $sistem->koristnaToplotaOgrHlaTsv = $this->koristnaToplotaOgrHlaTsv;
+        $sistem->utezenaDovedenaEnergijaOgrHlaTsv = $this->utezenaDovedenaEnergijaOgrHlaTsv;
 
         $sistem->porociloPodatki = [];
         $sistem->porociloNizi = [];

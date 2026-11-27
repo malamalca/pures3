@@ -333,6 +333,14 @@
         <td class="w-20 center">ustrezno</td>
     </tr>
     <?php
+        // Pri več sistemih se ustreznost (kljukica) izpiše samo pri povprečju stavbe; posamezni sistemi imajo le vrednost.
+        $steviloOgrevalnihSistemov = 0;
+        foreach ($sistemiOHT as $sistem) {
+            if ($sistem->jeOgrevalniSistem) {
+                $steviloOgrevalnihSistemov++;
+            }
+        }
+
         foreach ($sistemiOHT as $sistem) {
             if ($sistem->jeOgrevalniSistem) {
     ?>
@@ -340,14 +348,37 @@
         <td class="w-60" colspan="2"><?= h($sistem->id) ?></td>
         <td class="w-20 center"><?= $this->numFormat($sistem->letnaUcinkovitostOgrHlaTsv * 100, 1) ?> %</td>
         <td class="w-20 center">
+            <?php if ($steviloOgrevalnihSistemov == 1) { ?>
             <span title="&#951; &ge; <?= $this->numFormat($sistem->minLetnaUcinkovitostOgrHlaTsv * 100, 1) ?> %">
             <b class="<?= $sistem->letnaUcinkovitostOgrHlaTsv >= $sistem->minLetnaUcinkovitostOgrHlaTsv ? 'green' : 'red' ?>">
             <?= $sistem->letnaUcinkovitostOgrHlaTsv >= $sistem->minLetnaUcinkovitostOgrHlaTsv ? '&#10003;' : '&#10006;' ?>
             </b></span>
+            <?php } ?>
         </td>
     </tr>
     <?php
             }
+        }
+
+        // PURES-3, 12. člen, 4. odstavek: povprečna letna učinkovitost sistema za oskrbo s toploto
+        // v stavbi. Priloga 2 jo pri energetsko zahtevni stavbi navede kot eno vrednost ηH,W,C,an,
+        // pri manj zahtevni stavbi pa izkaz navede vrstico za vsak H/W/C sistem; povprečje je zato
+        // tu informativno, zavezujoča ostane presoja posameznega sistema.
+        if (($stavba->letnaUcinkovitostOgrHlaTsv ?? 0) > 0) {
+            $povprecjeUstreza = $stavba->letnaUcinkovitostOgrHlaTsv >=
+                ($stavba->minLetnaUcinkovitostOgrHlaTsv ?? 0);
+    ?>
+    <tr>
+        <td class="w-60" colspan="2">povprečje stavbe &#951;<sub>H,W,C,an</sub></td>
+        <td class="w-20 center"><?= $this->numFormat($stavba->letnaUcinkovitostOgrHlaTsv * 100, 1) ?> %</td>
+        <td class="w-20 center">
+            <span title="&#951; &ge; <?= $this->numFormat(($stavba->minLetnaUcinkovitostOgrHlaTsv ?? 0) * 100, 1) ?> % (najstrožja meja vključenih generatorjev)">
+            <b class="<?= $povprecjeUstreza ? 'green' : 'red' ?>">
+            <?= $povprecjeUstreza ? '&#10003;' : '&#10006;' ?>
+            </b></span>
+        </td>
+    </tr>
+    <?php
         }
     ?>
 </table>

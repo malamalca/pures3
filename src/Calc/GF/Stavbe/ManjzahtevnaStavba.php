@@ -81,6 +81,16 @@ class ManjzahtevnaStavba extends Stavba
 
     public array $energijaTSSPoEnergentih = [];
 
+    // PURES-3, 12. člen, 4. odstavek: povprečna letna učinkovitost sistema za proizvodnjo in oskrbo
+    // s toploto v stavbi (TSG-1-004:2022, pojem 46: ogrevanje, priprava TSV in toplotno gnan
+    // hladilni agregat). Priloga 2 pravilnika jo za energetsko zahtevno stavbo navede kot eno
+    // vrednost ηH,W,C,an poleg učinkovitosti posameznih sistemov.
+    public float $letnaUcinkovitostOgrHlaTsv = 0;
+    // Tabela 12 Priloge 1 določa mejo po vrsti generatorja toplote. Za stavbo z več generatorji
+    // pravilnik meje za povprečje ne določa, zato je tu najstrožja med vključenimi sistemi;
+    // zavezujoča ostane presoja posameznega sistema.
+    public float $minLetnaUcinkovitostOgrHlaTsv = 0;
+
     /**
      * Analiza stavbe
      *
@@ -154,8 +164,13 @@ class ManjzahtevnaStavba extends Stavba
     public function analizaTSS()
     {
         $utezenaDovedenaEnergijaOgrHlaTsv = 0;
-        $skupnaDovedenaEnergijaOgrHlaTsv = 0;
         $skupnaPotrebnaElektricnaEnergijaOgrHlaTsv = 0;
+        $koristnaToplotaOgrHlaTsv = [];
+        $minUcinkovitostiSistemov = [];
+        $conePoId = [];
+        foreach ($this->cone as $cona) {
+            $conePoId[(string)$cona->id] = $cona;
+        }
         $faktorjiUjemanja = [];
 
         foreach ($this->sistemi as $sistem) {
@@ -178,20 +193,28 @@ class ManjzahtevnaStavba extends Stavba
                 continue;
             }
 
-            if (isset($sistem->tsv)) {
-                $skupnaDovedenaEnergijaOgrHlaTsv += $this->skupnaEnergijaTSV;
-            }
-            if (isset($sistem->ogrevanje)) {
-                $skupnaDovedenaEnergijaOgrHlaTsv += $this->skupnaEnergijaOgrevanje;
-            }
-            if (isset($sistem->hlajenje)) {
-                $skupnaDovedenaEnergijaOgrHlaTsv += $this->skupnaEnergijaHlajenje;
-            }
-
-            if (!empty($sistem->jeOgrevalniSistem)) {
+            // V kazalnik ηH,W,C,an se šteje koristna toplota za ogrevanje in pripravo TSV, in sicer
+            // enkrat na stavbo - tudi kadar isti namen oskrbuje več sistemov. Kompresorsko hlajenje
+            // v kazalnik ne sodi (TSG-1-004:2022, pojem 46; tabela 12 Priloge 1 pravilnika določa
+            // meje po vrsti generatorja toplote).
+            if (!empty($sistem->jeOgrevalniSistem) && (isset($sistem->ogrevanje) || isset($sistem->tsv))) {
+                $idCone = (string)($sistem->idCone ?? '');
+                $cona = $conePoId[$idCone] ?? null;
+                if (isset($sistem->ogrevanje)) {
+                    $koristnaToplotaOgrHlaTsv['ogrevanje'][$idCone] = $cona !== null ?
+                        $cona->skupnaEnergijaOgrevanje : $this->skupnaEnergijaOgrevanje;
+                }
+                if (isset($sistem->tsv)) {
+                    $koristnaToplotaOgrHlaTsv['tsv'][$idCone] = $cona !== null ?
+                        $cona->skupnaEnergijaTSV : $this->skupnaEnergijaTSV;
+                }
                 if (!empty($sistem->potrebnaElektricnaEnergija)) {
                     $skupnaPotrebnaElektricnaEnergijaOgrHlaTsv += array_sum($sistem->potrebnaElektricnaEnergija);
                 }
+                // Imenovalec vzamem iz sistema, ker ta vsota ne vsebuje energije za hlajenje,
+                // medtem ko energijaPoEnergentih zajema vse namene sistema skupaj.
+                $utezenaDovedenaEnergijaOgrHlaTsv += (float)($sistem->utezenaDovedenaEnergijaOgrHlaTsv ?? 0);
+                $minUcinkovitostiSistemov[] = (float)($sistem->minLetnaUcinkovitostOgrHlaTsv ?? 0);
             }
 
             // razčlenitev OHT po namenih (ogrevanje, hlajenje, TSV) se doda enkrat na sistem, ne za vsak energent
@@ -239,11 +262,6 @@ class ManjzahtevnaStavba extends Stavba
                     if ($energent == TSSVrstaEnergenta::Elektrika->value) {
                         $this->skupnaProizvedenaPorabljenaElektricnaEnergija += $energija * -1;
                     }
-                }
-
-                if (!empty($sistem->jeOgrevalniSistem)) {
-                    $utezenaDovedenaEnergijaOgrHlaTsv +=
-                        $energija * TSSVrstaEnergenta::from($energent)->utezniFaktor('tsg');
                 }
 
                 $this->neobnovljivaPrimarnaEnergija +=
@@ -308,6 +326,22 @@ class ManjzahtevnaStavba extends Stavba
 
         if (count($faktorjiUjemanja) > 0) {
             $this->faktorUjemanja = array_sum($faktorjiUjemanja) / count($faktorjiUjemanja);
+        }
+
+        // Povprečje je uteženo s koristno toploto (razmerje vsot), ne aritmetično povprečje
+        // učinkovitosti posameznih sistemov.
+        $skupnaDovedenaEnergijaOgrHlaTsv = 0;
+        foreach ($koristnaToplotaOgrHlaTsv as $toplotaPoConah) {
+            $skupnaDovedenaEnergijaOgrHlaTsv += array_sum($toplotaPoConah);
+        }
+
+        if ($utezenaDovedenaEnergijaOgrHlaTsv > 0) {
+            $this->letnaUcinkovitostOgrHlaTsv =
+                $skupnaDovedenaEnergijaOgrHlaTsv / $utezenaDovedenaEnergijaOgrHlaTsv;
+        }
+
+        if (count($minUcinkovitostiSistemov) > 0) {
+            $this->minLetnaUcinkovitostOgrHlaTsv = max($minUcinkovitostiSistemov);
         }
 
         // korak A (TSG 9.2 (2)): vsa dovedena ter v, na, ob stavbi ali v bližini proizvedena energija,

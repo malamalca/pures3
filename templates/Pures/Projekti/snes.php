@@ -366,6 +366,33 @@
 
     <tr><td colspan="3"></td></tr>
 
+<?php
+    // PURES-3, 12. člen, 4. odstavek: povprečna letna učinkovitost sistema za proizvodnjo in oskrbo
+    // s toploto v stavbi, utežena s koristno toploto (ni aritmetično povprečje po sistemih).
+    $povprecnaUcinkovitost = $stavba->letnaUcinkovitostOgrHlaTsv ?? 0;
+    $utezenaOgrHlaTsv = $povprecnaUcinkovitost > 0 ?
+        ($stavba->skupnaEnergijaOgrevanje + $stavba->skupnaEnergijaTSV) / $povprecnaUcinkovitost : 0;
+?>
+    <tr>
+        <td colspan="2"></td>
+        <td class="center">Vrednost (%)</td>
+    </tr>
+    <tr>
+        <td>Povprečna letna učinkovitost sistema za oskrbo s toploto</td>
+        <td>&#951;<sub>H,W,C,an</sub></td>
+        <td class="center"><?= $this->numFormat($povprecnaUcinkovitost * 100, 1) ?></td>
+    </tr>
+    <tr class="noprint">
+        <td colspan="4" class="math">`eta_("H,W,C,an")=(Q_(H,nd)+Q_(W,nd))/(sum E_(de l,i) * f_i)=(<?= $this->numFormat($stavba->skupnaEnergijaOgrevanje, 0, '.') ?>+<?= $this->numFormat($stavba->skupnaEnergijaTSV, 0, '.') ?>)/<?= $this->numFormat($utezenaOgrHlaTsv, 0, '.') ?>=<?= $this->numFormat($povprecnaUcinkovitost, 3, '.') ?>`</td>
+    </tr>
+    <tr>
+        <td>Najmanjša letna učinkovitost (tabela 12 Priloge 1)</td>
+        <td>&#951;<sub>H,W,C,an,min</sub></td>
+        <td class="center"><?= $this->numFormat(($stavba->minLetnaUcinkovitostOgrHlaTsv ?? 0) * 100, 0) ?></td>
+    </tr>
+
+    <tr><td colspan="3"></td></tr>
+
     <tr>
         <td colspan="2"></td>
         <td class="center">Vrednost (kg/an)</td>

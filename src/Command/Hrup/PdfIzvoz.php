@@ -7,7 +7,9 @@ use App\Core\App;
 use App\Core\Command;
 use App\Core\Configure;
 use App\Core\PDF\PdfFactory;
+use App\Core\PDF\PdfMerger;
 use App\Core\PdfView;
+use App\Core\TechnicalReport;
 
 class PdfIzvoz extends Command
 {
@@ -50,6 +52,14 @@ class PdfIzvoz extends Command
      */
     private function elaborat($projectId, $view)
     {
+        // Priloge se preverijo pred izrisom, da se napačna pot ne odkrije šele po izdelavi.
+        /** @var \stdClass|null $podatkiProjekta */
+        $podatkiProjekta = $view->get('splosniPodatki');
+        $priloge = PdfMerger::resolvePriloge(
+            $podatkiProjekta->priloge ?? [],
+            App::getProjectFolder('Hrup', $projectId, 'podatki')
+        );
+
         $pdfEngine = Configure::read('PDF.engine');
         $pdf = PdfFactory::create($pdfEngine, Configure::read('PDF.' . $pdfEngine, []));
 
@@ -58,11 +68,7 @@ class PdfIzvoz extends Command
 
         $sourceFilename = App::getProjectFolder('Hrup', $projectId, 'podatki') . 'tehnicnoPorocilo.md';
         if (file_exists($sourceFilename)) {
-            //$porocilo = file_get_contents($sourceFilename);
-            ob_start();
-            require_once $sourceFilename;
-            $porocilo = ob_get_contents();
-            ob_end_clean();
+            $porocilo = TechnicalReport::read($sourceFilename);
             if (!empty($porocilo)) {
                 $porociloPages = explode('<!-- NEW PAGE -->', $porocilo);
                 foreach ($porociloPages as $porociloPage) {
@@ -115,7 +121,11 @@ class PdfIzvoz extends Command
             mkdir($pdfFolder, 0777, true);
         }
 
-        $pdf->saveAs($pdfFolder . 'HrupElaborat' . $imeElaborata . '.pdf');
+        $elaboratFile = $pdfFolder . 'HrupElaborat' . $imeElaborata . '.pdf';
+        $pdf->saveAs($elaboratFile);
+
+        // Priloge iz splošnih podatkov se pripnejo na konec elaborata.
+        PdfMerger::append($elaboratFile, $priloge, Configure::read('PDF.merge', []));
     }
 
     /**
