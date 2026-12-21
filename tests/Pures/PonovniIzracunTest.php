@@ -37,15 +37,28 @@ final class PonovniIzracunTest extends TestCase
         rmdir($this->mapa);
     }
 
-    private function pripravi(string $projekt): void
+    private function pripravi(bool $zahtevna = false): void
     {
-        $vir = PROJECTS . "Pures/$projekt/podatki";
+        $vir = PROJECTS . 'Pures/TestniProjekt/podatki';
         foreach (['', '/TSS', '/konstrukcije'] as $pot) {
             $cilj = $this->mapa . '/podatki' . $pot;
             mkdir($cilj);
             foreach (glob($vir . $pot . '/*.json') as $file) {
                 copy($file, $cilj . '/' . basename($file));
             }
+        }
+
+        if ($zahtevna) {
+            $podatki = $this->preberi('podatki/splosniPodatki');
+            $podatki->stavba->vrsta = 'zahtevna';
+            $podatki->stavba->klasifikacija = '12100';
+            $this->vhod('splosniPodatki', $podatki);
+
+            [$tsv, $tc] = $this->preberi('podatki/TSS/_ogrevanje+TSV');
+            $tc->tsv = $tsv->tsv;
+            $tc->hranilniki = $tsv->hranilniki;
+            $tc->razvodi = array_merge($tc->razvodi, $tsv->razvodi);
+            $this->vhod('TSS/ogrevanje', [$tc]);
         }
     }
 
@@ -80,7 +93,7 @@ final class PonovniIzracunTest extends TestCase
 
     public function testOdstranitevSistemov(): void
     {
-        $this->pripravi('TestniProjekt2');
+        $this->pripravi(zahtevna: true);
         $this->ukaz();
         $sveza = $this->preberi('izracuni/stavba');
         $pv = json_decode(self::PV);
@@ -113,7 +126,7 @@ final class PonovniIzracunTest extends TestCase
 
     public function testNapakaOhraniPrejsnjiIzracun(): void
     {
-        $this->pripravi('TestniProjekt');
+        $this->pripravi();
         $this->ukaz();
         $stavba = $this->preberi('izracuni/stavba');
         $okolje = $this->preberi('izracuni/okolje');
@@ -158,7 +171,23 @@ final class PonovniIzracunTest extends TestCase
 
     public function testPlinInIzvoz(): void
     {
-        $this->pripravi('TestniProjekt3');
+        $this->pripravi();
+        $cone = $this->preberi('podatki/cone');
+        $cone[0]->infiltracija->lega = 'visokaStavbaVMestu';
+        $this->vhod('cone', $cone);
+
+        [, $sistem] = $this->preberi('podatki/TSS/ogrevanje');
+        $sistem->id = 'PLINSKIKOTEL';
+        $sistem->energent = 'zemeljskiPlin';
+        $sistem->ogrevanje->generatorji = ['KOTEL'];
+        $sistem->generatorji = [(object)[
+            'id' => 'KOTEL',
+            'vrsta' => 'plinskiKotel',
+            'tip' => 'kondenzacijski',
+            'nazivnaMoc' => 12,
+            'regulacija' => 'konstantnaTemperatura',
+        ]];
+        $this->vhod('TSS/ogrevanje', [$sistem]);
         $podatki = $this->preberi('podatki/splosniPodatki');
         $podatki->stavba->naziv = 'A & B <C> ]]>';
         $this->vhod('splosniPodatki', $podatki);
@@ -180,7 +209,7 @@ final class PonovniIzracunTest extends TestCase
 
     public function testNezahtevna(): void
     {
-        $this->pripravi('TestniProjekt');
+        $this->pripravi();
         $podatki = $this->preberi('podatki/splosniPodatki');
         $podatki->stavba->vrsta = 'nezahtevna';
         $this->vhod('splosniPodatki', $podatki);
@@ -199,7 +228,7 @@ final class PonovniIzracunTest extends TestCase
 
     public function testPretokInVlaga(): void
     {
-        $this->pripravi('TestniProjekt');
+        $this->pripravi();
         $cona = $this->preberi('podatki/cone')[0];
         $cona->uravnavanjeVlage = new \stdClass();
         $primerjava = null;
@@ -231,7 +260,7 @@ final class PonovniIzracunTest extends TestCase
 
     public function testPonovitveSteneInMereOkna(): void
     {
-        $this->pripravi('TestniProjekt');
+        $this->pripravi();
         $cona = $this->preberi('podatki/cone')[0];
         $stena = $cona->ovoj->netransparentneKonstrukcije[0];
         $vrata = $cona->ovoj->transparentneKonstrukcije[0];
@@ -264,7 +293,7 @@ final class PonovniIzracunTest extends TestCase
 
     public function testPrikaziPriMeji(): void
     {
-        $this->pripravi('TestniProjekt2');
+        $this->pripravi(zahtevna: true);
         $this->ukaz();
         $this->ukaz('XmlIzvoz');
         $stavba = $this->preberi('izracuni/stavba');
@@ -276,7 +305,7 @@ final class PonovniIzracunTest extends TestCase
         $luc = $this->preberi('izracuni/TSS/razsvetljava');
         $zrak = $this->preberi('izracuni/TSS/prezracevanje');
         $vars = [
-            'projectId' => 'TestniProjekt2',
+            'projectId' => 'TestniProjekt',
             'stavba' => $stavba,
             'refStavba' => $ref,
             'splosniPodatki' => $this->preberi('podatki/splosniPodatki'),
@@ -333,7 +362,7 @@ final class PonovniIzracunTest extends TestCase
 
     public function testReferencneCone(): void
     {
-        $this->pripravi('TestniProjekt2');
+        $this->pripravi(zahtevna: true);
         $a = $this->preberi('podatki/cone')[0];
         $b = clone $a;
         $b->id = 'Cona2';

@@ -51,7 +51,7 @@ class IzracunOkolja extends Command
         }
         $splosniPodatkiOut->YXTemp = $YXTempNearest;
 
-        $YXVlaga = json_decode((string)file_get_contents(CONFIG . 'YXVlaga.json'));
+        $YXVlaga = json_decode((string)file_get_contents(CONFIG . 'YXvlaga.json'));
         $YXVlagaNearest = null;
         $nearestDistance = null;
         foreach ($YXVlaga as $line) {

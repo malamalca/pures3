@@ -11,11 +11,12 @@
         }
     ],
     "require": {
-        "php": "^8.1",
+        "php": "^8.2",
         "nikic/fast-route": "^1.3",
         "monolog/monolog": "^2.3",
-        "tecnickcom/tcpdf": "^6.6",
-        "justinrainbow/json-schema": "^5.2",
+        "tecnickcom/tcpdf": "^7.0.34",
+        "tecnickcom/tc-lib-pdf-font": "^4.14",
+        "justinrainbow/json-schema": "^5.3.4",
         "mikehaertl/phpwkhtmltopdf": "^2.5",
         "michelf/php-markdown": "^2.0",
         "seld/jsonlint": "^1.10"
@@ -37,6 +38,9 @@
         }
     },
     "scripts": {
+        "pdf-fonts": "@php vendor/tecnickcom/tc-lib-pdf-font/util/build_fonts.php",
+        "post-install-cmd": "@pdf-fonts",
+        "post-update-cmd": "@pdf-fonts",
         "cs-check": "phpcs --colors -p -s",
         "cs-fix": "phpcbf --colors",
         "stan": "phpstan analyse --memory-limit=512M src/",

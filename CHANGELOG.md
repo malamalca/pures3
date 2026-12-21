@@ -3,6 +3,9 @@
 ## 2026
 
 ### December
+- Različica v2.0 zahteva PHP 8.2 ali novejši PHP 8.x. Composer ob namestitvi in posodobitvi
+  pripravi pisave za TCPDF 7. Izvoz PDF preverja nov test z glavo, nogo in slovenskimi znaki.
+- PHPStan 2.4 in preverjanje kode na ravni 7 tudi v GitHub Actions.
 - Vračljive izgube razvoda TSV se prenesejo v ogrevanje tudi med ločenimi sistemi iste cone
   (sistem samo za TSV + sistem ogrevanja); prej so se upoštevale le znotraj istega sistema OHT.
   Popravljen tudi prenos izgub pri referenčni stavbi (vpisane so bile na vhodne podatke namesto na sistem)
