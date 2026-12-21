@@ -15,12 +15,14 @@ Projekt je PHP aplikacija za izračun:
 
 ## Namestitev aplikacije v sistemu Windows
 
-1. Prenesite [PHP](https://windows.php.net/downloads/releases/php-8.2.6-nts-Win32-vs16-x64.zip)
-2. Zip datoteko razširite na trdi disk računalnika, v mapo C:\php
+1. Prenesite [PHP za Windows](https://windows.php.net/download/) različice 8.2 ali novejše iz veje 8.x.
+2. Datoteko ZIP razširite v mapo `C:\php`. V `php.ini` omogočite razširitve `curl`, `mbstring`, `openssl`, `intl` in `gd`.
 3. Zaženite ukazno vrstico (tipka "Win"+R, vpišete `cmd` in "Enter")
 4. PHP dodajte v seznam privzetih poti z ukazom `setx path "%path%;C:\php\"`
 5. Prenesite in namestite [Composer](https://getcomposer.org/Composer-Setup.exe).
 6. Namestite Pures 3 z ukazom `composer create-project --no-dev malamalca/pures3`.
+
+Pri nadgradnji na v2.0 zaženite `composer update --no-dev`. Composer ob namestitvi ali posodobitvi prenese in pripravi pisave za TCPDF 7. Če ste namestili odvisnosti brez skript, zaženite še `composer pdf-fonts`.
 
 ## Uporaba
 
