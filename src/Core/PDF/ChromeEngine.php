@@ -275,7 +275,7 @@ class ChromeEngine implements PdfEngineInterface
      * Runs the browser. The command is passed as an array, so no shell is
      * involved and arguments need no escaping.
      *
-     * @param array<string> $command Command with arguments.
+     * @param list<string> $command Command with arguments.
      * @param string $output Collected stdout and stderr.
      * @return int Exit code.
      */
@@ -331,7 +331,7 @@ class ChromeEngine implements PdfEngineInterface
      * @param string $sourceFile Source html file.
      * @param string $targetFile Target pdf file.
      * @param string $userDataDir Temporary profile folder.
-     * @return array<string>
+     * @return list<string>
      */
     private function buildCommand($sourceFile, $targetFile, $userDataDir)
     {

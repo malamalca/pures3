@@ -155,6 +155,7 @@ class OdmevniHrupTest extends TestCase
             fn($c) => $c->posamezniElementi[0]->prostornina = 200,
             fn($c) => $c->posamezniElementi[0]->stevilo = -1,
             fn($c) => $c->mejniElementi = [],
+            fn($c) => $c->mere = new \stdClass(),
             fn($c) => $c->mere = (object)['dolzina' => 0, 'sirina' => 5, 'visina' => 6],
             fn($c) => $c->mere = (object)['dolzina' => '1-1', 'sirina' => 5, 'visina' => 6],
         ];

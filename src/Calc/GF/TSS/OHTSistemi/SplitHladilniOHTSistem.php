@@ -20,6 +20,9 @@ class SplitHladilniOHTSistem extends OHTSistem
         if (is_string($config)) {
             $config = json_decode($config);
         }
+        if (!$config instanceof \stdClass) {
+            throw new \InvalidArgumentException('Konfiguracija split sistema mora biti objekt.');
+        }
 
         // postavim array hlajenja
         $config->hlajenje = new \stdClass();

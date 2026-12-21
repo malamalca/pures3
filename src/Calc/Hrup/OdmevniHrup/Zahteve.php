@@ -88,7 +88,7 @@ class Zahteve
                 $t = $prostor->po->odmevniCas[$frekvenca] ?? null;
                 $spodnja = $topt !== null ? $min[$i] * $topt : null;
                 $zgornja = $topt !== null ? $max[$i] * $topt : null;
-                $ok = $zasedenostUstreza && $t !== null && $spodnja !== null && $zgornja !== null
+                $ok = $zasedenostUstreza && $t !== null && $topt !== null
                     ? $t >= $spodnja - 1e-9 && $t <= $zgornja + 1e-9 : null;
                 $pasovi[$frekvenca] = (object)['min' => $spodnja, 'max' => $zgornja, 'ustreza' => $ok];
             }

@@ -150,22 +150,39 @@ class Chart
     }
 
     /**
+     * Determine the common range for the grid and the plotted series.
+     *
+     * @return array{float, float}
+     */
+    private function seriesRange(): array
+    {
+        $min = $max = null;
+        foreach ($this->data['series'] as $serie) {
+            $values = array_diff($serie, [null]);
+            if (!$values) {
+                continue;
+            }
+            $low = min($values);
+            $high = max($values);
+            $min = $min === null ? $low : min($min, $low);
+            $max = $max === null ? $high : max($max, $high);
+        }
+        if ($min === null || $max === null) {
+            throw new \InvalidArgumentException('Graf mora vsebovati vsaj eno vrednost.');
+        }
+
+        // A constant series needs a non-zero grid step and scale.
+        return $min == $max ? [$min - 0.5, $max + 0.5] : [$min, $max];
+    }
+
+    /**
      * Draw horizontal grid
      *
      * @return void
      */
     protected function drawHorizontalGrid()
     {
-        // Max value on y-axis
-        $maxSeriesValues = [];
-        $minSeriesValues = [];
-
-        foreach ($this->data['series'] as $k => $serie) {
-            $maxSeriesValues[$k] = max(array_diff($serie, [null]));
-            $minSeriesValues[$k] = min(array_diff($serie, [null]));
-        }
-        $yMaxValue = max($maxSeriesValues);
-        $yMinValue = min($minSeriesValues);
+        [$yMinValue, $yMaxValue] = $this->seriesRange();
 
         $yMaxAxis = $yMaxValue + abs(0.05 * ($yMaxValue - $yMinValue));
         $yMinAxis = $yMinValue - abs(0.05 * ($yMaxValue - $yMinValue));
@@ -262,16 +279,7 @@ class Chart
         $scaleX = $sirinaGrafa / max($this->data['category']);
 
         // Calculate Y-scale
-        // Max value on y-axis
-        $maxSeriesValues = [];
-        $minSeriesValues = [];
-
-        foreach ($this->data['series'] as $k => $serie) {
-            $maxSeriesValues[$k] = max(array_diff($serie, [null]));
-            $minSeriesValues[$k] = min(array_diff($serie, [null]));
-        }
-        $yMaxValue = max($maxSeriesValues);
-        $yMinValue = min($minSeriesValues);
+        [$yMinValue, $yMaxValue] = $this->seriesRange();
 
         $yMaxAxis = $yMaxValue + abs(0.05 * ($yMaxValue - $yMinValue));
         $yMinAxis = $yMinValue - abs(0.05 * ($yMaxValue - $yMinValue));
@@ -374,11 +382,13 @@ class Chart
      */
     private function allocateColor(string $RGB)
     {
+        $color = (int)hexdec($RGB);
+
         return (int)imagecolorallocate(
             $this->chart,
-            (int)hexdec(substr($RGB, 0, 2)),
-            (int)hexdec(substr($RGB, 2, 2)),
-            (int)hexdec(substr($RGB, 4, 2))
+            ($color >> 16) & 0xff,
+            ($color >> 8) & 0xff,
+            $color & 0xff
         );
     }
 }

@@ -111,7 +111,7 @@ class CalcOkolje
      * @param array<int, float> $zunanjaT Zunanja temperatura po mesecih
      * @param array<int, float> $notranjaT Notranja temperatura po mesecih
      * @param array<int, float> $minTSi Minimalna temperatura na notranji površini po mesecih
-     * @return array<int, float>
+     * @return non-empty-array<int, float>
      */
     public static function mesecniMinFRSi($zunanjaT, $notranjaT, $minTSi)
     {

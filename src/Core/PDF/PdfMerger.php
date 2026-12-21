@@ -109,7 +109,7 @@ class PdfMerger
         [$binary, $engine] = self::resolveBinary($options);
 
         $mergedFile = TMP . uniqid('merge-', true) . '.pdf';
-        $command = self::buildCommand($engine, $binary, array_merge([$pdfFile], $priloge), $mergedFile);
+        $command = self::buildCommand($engine, $binary, [$pdfFile, ...array_values($priloge)], $mergedFile);
 
         try {
             $output = '';
@@ -269,9 +269,9 @@ class PdfMerger
      *
      * @param string $engine Vrsta programa.
      * @param string $binary Pot do programa.
-     * @param array<string> $sources Vhodne datoteke v želenem vrstnem redu.
+     * @param list<string> $sources Vhodne datoteke v želenem vrstnem redu.
      * @param string $target Izhodna datoteka.
-     * @return array<string>
+     * @return list<string>
      */
     private static function buildCommand(string $engine, string $binary, array $sources, string $target): array
     {
@@ -298,7 +298,7 @@ class PdfMerger
      * Zažene program. Ukaz je podan kot tabela, zato lupina ni vključena in
      * argumentov ni treba ubežiti.
      *
-     * @param array<string> $command Ukaz z argumenti.
+     * @param list<string> $command Ukaz z argumenti.
      * @param string $output Zbrana izpisa stdout in stderr.
      * @return int Izhodna koda.
      */

@@ -92,7 +92,7 @@ class ModelD2
             }
 
             $osi = ['x' => [$l, $b, $h], 'y' => [$b, $l, $h], 'z' => [$h, $l, $b]];
-            $n = $polja = $sklop = [];
+            $n = $polja = $sklop = array_fill_keys(array_keys($osi), 0.0);
             foreach ($osi as $os => [$mera, $u, $w]) {
                 // D.2, D.3 in D.4. Sipalne površine so vsote S * delta.
                 $n[$os] = 0.14 + 1.43 * (($u + $w) / (2 * $c) + pi() * $f * $u * $w / $c ** 2)

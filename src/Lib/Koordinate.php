@@ -466,16 +466,17 @@ class Koordinate
 
             $id = [(string)$vrstica[0], (string)$vrstica[1], (string)$vrstica[2]];
             $oglisca = [];
+            $s1 = $s2 = [];
             foreach ($id as $oznaka) {
                 if (!isset($vvt[$oznaka])) {
                     throw new \RuntimeException(sprintf('V modelu manjka virtualna vezna točka "%s".', $oznaka));
                 }
                 $oglisca[] = $vvt[$oznaka];
+                $s1[] = $vvt[$oznaka]['s1'];
+                $s2[] = $vvt[$oznaka]['s2'];
             }
 
             $parametri = array_map('floatval', array_slice($vrstica, 3, 6));
-            $s1 = array_column($oglisca, 's1');
-            $s2 = array_column($oglisca, 's2');
 
             $trikotniki[] = [
                 'id' => $id,

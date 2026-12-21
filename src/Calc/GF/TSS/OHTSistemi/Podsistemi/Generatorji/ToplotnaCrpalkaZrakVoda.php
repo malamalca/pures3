@@ -135,9 +135,7 @@ class ToplotnaCrpalkaZrakVoda extends Generator
      */
     public function toplotneIzgube($vneseneIzgube, $sistem, $cona, $okolje, $params = [])
     {
-        $relativnaMoc = [];
-        $dejanskaMoc = [];
-        $cop = [];
+        $podatkiRezimov = [];
         $this->E_tc = [];
         $namen = $params['namen'] ?? 'ogrevanje';
 
@@ -156,10 +154,10 @@ class ToplotnaCrpalkaZrakVoda extends Generator
         $faktorRezima = $namen != 'tsv' ? $this->faktorDeltaTempTC($sistem, $namen) : 1;
 
         foreach ($rezimi as $ix => $rezim) {
-            $relativnaMoc[$rezim] = self::RELATIVNA_MOC[$temperaturaPonora][$ix];
-            $dejanskaMoc[$rezim] = $relativnaMoc[$rezim] * $this->nazivnaMoc;
-
-            $cop[$rezim] = ($this->cop[$rezim] ?? $this->izracunanCOP($temperaturaPonora, $ix)) * $faktorRezima;
+            $podatkiRezimov[$rezim] = [
+                'moc' => self::RELATIVNA_MOC[$temperaturaPonora][$ix] * $this->nazivnaMoc,
+                'cop' => ($this->cop[$rezim] ?? $this->izracunanCOP($temperaturaPonora, $ix)) * $faktorRezima,
+            ];
         }
 
         $En = [];
@@ -170,13 +168,13 @@ class ToplotnaCrpalkaZrakVoda extends Generator
             }
 
             // razdelitev mesečnih vnešenih izgub na posamezne režime
-            foreach ($rezimi as $rezim) {
+            foreach ($podatkiRezimov as $rezim => $podatki) {
                 $trajanjeUr = self::TRAJANJE[$this->podnebje][$rezim][$mesec];
 
                 $potrebnaEnergija[$mesec][$rezim] = $vneseneIzgube[$mesec] * $trajanjeUr / $sumUr;
 
                 // število ur delovanja TČ
-                $t_ON_TC = $potrebnaEnergija[$mesec][$rezim] / $dejanskaMoc[$rezim];
+                $t_ON_TC = $potrebnaEnergija[$mesec][$rezim] / $podatki['moc'];
 
                 // faktor obremenitve TČ v režimu FC,i = Q,i / (Q,TČ,dej,i · t,i)
                 $FC_i = $trajanjeUr == 0 ? 0 : $t_ON_TC / $trajanjeUr;
@@ -184,7 +182,7 @@ class ToplotnaCrpalkaZrakVoda extends Generator
                 // korekcija COP glede na končni prenosnik (radiatorji po FC, ploskovna 0,985 / 0,975), pri TSV 1
                 $faktroCOPzaOgrevala = $this->faktorCOPPrenosnika($sistem, $namen, $FC_i);
 
-                $COP_t = $cop[$rezim] * $faktroCOPzaOgrevala;
+                $COP_t = $podatki['cop'] * $faktroCOPzaOgrevala;
 
                 $E_tc[$mesec][$rezim] = $potrebnaEnergija[$mesec][$rezim] / $COP_t;
 
@@ -268,10 +266,10 @@ class ToplotnaCrpalkaZrakVoda extends Generator
 
             // razdelitev mesečnih vnešenih izgub na posamezne režime
             $delovanjeUr = 0;
-            foreach ($rezimi as $rezim) {
+            foreach ($dejanskaMoc as $rezim => $moc) {
                 $trajanjeUr = self::TRAJANJE[$this->podnebje][$rezim][$mesec];
                 $potrebnaEnergija[$mesec][$rezim] = $vneseneIzgube[$mesec] * $trajanjeUr / $sumUr;
-                $delovanjeUr += $potrebnaEnergija[$mesec][$rezim] / $dejanskaMoc[$rezim];
+                $delovanjeUr += $potrebnaEnergija[$mesec][$rezim] / $moc;
             }
 
             $this->potrebnaElektricnaEnergija[$namen][$mesec] =

@@ -350,6 +350,9 @@ class NetransparentenElementOvoja extends ElementOvoja
             }
         }
 
+        if ($stMesecevOgrevanja === 0 || $stMesecevOgrevanja === 12) {
+            throw new \LogicException('Za izračun povprečij sta potrebni obdobji ogrevanja in hlajenja.');
+        }
         $povprecnaTHlajenja = $povprecnaTHlajenja / (12 - $stMesecevOgrevanja);
         $povprecnaTOgrevanja = $povprecnaTOgrevanja / $stMesecevOgrevanja;
         $povprecnaNotranjaT = ($povprecnaTOgrevanja + $povprecnaTHlajenja) / 2;

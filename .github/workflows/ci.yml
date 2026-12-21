@@ -119,4 +119,4 @@ jobs:
 
     - name: Run phpstan
       if: success() || failure()
-      run: vendor/bin/phpstan.phar analyse -l 5 src/ --error-format=github
+      run: composer stan -- --error-format=github

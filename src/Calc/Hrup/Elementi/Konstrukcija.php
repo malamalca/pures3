@@ -56,11 +56,17 @@ class Konstrukcija
     public float $Lnw = 0;
     public ?float $dLw;
 
+    /**
+     * @var \stdClass[]
+     */
     public array $dodatniSloji = [];
 
     private array $options = [];
     private ?float $osnovnaMasa = null;
     private ?float $vhodniDR = null;
+    /**
+     * @var \stdClass[]|null
+     */
     private ?array $vhodniSloji = null;
 
     /**
@@ -119,6 +125,9 @@ class Konstrukcija
                 case 'dodatniSloji':
                     if (isset($config->dodatniSloji)) {
                         foreach ($config->dodatniSloji as $dodatniSloj) {
+                            if (!$dodatniSloj instanceof stdClass) {
+                                throw new \InvalidArgumentException('Dodatni sloj mora biti objekt.');
+                            }
                             $dodatniSloj = clone $dodatniSloj;
                             if (isset($dodatniSloj->povrsinskaMasa) && is_string($dodatniSloj->povrsinskaMasa)) {
                                 $dodatniSloj->povrsinskaMasa = (float)$EvalMath->e($dodatniSloj->povrsinskaMasa);
@@ -207,7 +216,6 @@ class Konstrukcija
         // dodatni sloji
         $spektralnoIzboljsanje = $this->imaTercniSpekter($this->R);
         foreach ($this->dodatniSloji as $dodatniSloj) {
-            /** @var \stdClass $dodatniSloj */
             if (isset($dodatniSloj->dR) && !is_numeric($dodatniSloj->dR)) {
                 // izmerjeno izboljšanje po tercah (EN 12354-1, D.1.1)
                 $dodatniSloj->dRspekter = Calc::spekterTerc($dodatniSloj->dR);
@@ -216,7 +224,7 @@ class Konstrukcija
             if (!isset($dodatniSloj->dR)) {
                 switch ($dodatniSloj->vrsta) {
                     case VrstaDodatnegaSloja::Elasticen:
-                        $dodatniSloj->dR = $dodatniSloj->vrsta->dR(
+                        $dodatniSloj->dR = VrstaDodatnegaSloja::Elasticen->dR(
                             povrsinskaMasaKonstrukcije: $this->povrsinskaMasa,
                             RwKonstrukcije: $this->Rw,
                             povrsinskaMasaSloja: $dodatniSloj->povrsinskaMasa,
@@ -224,7 +232,7 @@ class Konstrukcija
                         );
                         break;
                     case VrstaDodatnegaSloja::Nepritrjen:
-                        $dodatniSloj->dR = $dodatniSloj->vrsta->dR(
+                        $dodatniSloj->dR = VrstaDodatnegaSloja::Nepritrjen->dR(
                             povrsinskaMasaKonstrukcije: $this->povrsinskaMasa,
                             RwKonstrukcije: $this->Rw,
                             povrsinskaMasaSloja: $dodatniSloj->povrsinskaMasa,
@@ -370,7 +378,7 @@ class Konstrukcija
             if ($prop->isInitialized($this)) {
                 if ($prop->getName() == 'dodatniSloji') {
                     $konstrukcija->dodatniSloji = [];
-                    foreach ($prop->getValue($this) as $dodatniSloj) {
+                    foreach ($this->dodatniSloji as $dodatniSloj) {
                         $dodatniSloj = clone $dodatniSloj;
                         $dodatniSloj->vrsta = (string)$dodatniSloj->vrsta->value;
                         $konstrukcija->dodatniSloji[] = $dodatniSloj;

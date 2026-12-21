@@ -70,10 +70,11 @@ class Prostor
             }
         }
         if (isset($config->mere)) {
-            $this->mere = (object)array_map(fn($v) => $this->stevilo($v), (array)$config->mere);
-            if (min((array)$this->mere) <= 0) {
+            $mere = array_map(fn($v) => $this->stevilo($v), (array)$config->mere);
+            if (!$mere || min($mere) <= 0) {
                 throw new \InvalidArgumentException('Mere prostora morajo biti pozitivne.');
             }
+            $this->mere = (object)$mere;
         }
 
         $ids = [];
@@ -280,8 +281,9 @@ class Prostor
             $stanje->modelUporaben = false;
             $stanje->opombe[] = 'Prostorninski delež predmetov je vsaj 0,2; potrebna je obravnava po dodatku D.3.';
         }
-        if ($this->mere !== null && min((array)$this->mere) > 0) {
-            if (max((array)$this->mere) > 5 * min((array)$this->mere)) {
+        $mere = (array)$this->mere;
+        if ($mere && min($mere) > 0) {
+            if (max($mere) > 5 * min($mere)) {
                 $stanje->modelUporaben = false;
                 $stanje->opombe[] = 'Razmerje mer presega 5; model za odmevni čas ni uporaben (4.6, D.3).';
             }
