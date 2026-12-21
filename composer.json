@@ -24,7 +24,7 @@
         "squizlabs/php_codesniffer": "*",
         "cakephp/cakephp-codesniffer": "^4.5",
         "phpunit/phpunit": "^10.1",
-        "phpstan/phpstan": "^1.10"
+        "phpstan/phpstan": "^2.4"
     },
     "autoload": {
         "psr-4": {
