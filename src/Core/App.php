@@ -12,6 +12,7 @@ class App
     public static array $allowedActions = [];
 
     private static ?\App\Core\App $instance = null;
+    private static array $calculationFolders = [];
     private array $_vars = [];
 
     public bool $autoRender = true;
@@ -294,6 +295,9 @@ class App
             }
         }
 
+        if ($subfolder === 'izracuni' && isset(self::$calculationFolders[$destFolder])) {
+            return self::$calculationFolders[$destFolder];
+        }
         if ($subfolder) {
             $destFolder .= $subfolder . DS;
         }
@@ -387,7 +391,7 @@ class App
             if (is_dir($sourceFolder)) {
                 $iterator = new \DirectoryIterator($sourceFolder);
                 foreach ($iterator as $info) {
-                    if ($info->isFile()) {
+                    if ($info->isFile() && strtolower($info->getExtension()) === 'json') {
                         $data = file_get_contents($sourceFolder . (string)$info);
                         if (!$data) {
                             throw new \Exception(sprintf('Datoteke "%s" ni mogoče prebrati.', (string)$info));
@@ -420,23 +424,68 @@ class App
      * @param string $projectFile Datoteka json
      * @param string|mixed $data Datoteka json
      * @param string $subfolder Podmapa s podaki ali z izračuni
-     * @return int<0, max>|false
+     * @return int<0, max>
      */
     public static function saveProjectCalculation($area, $projectId, $projectFile, $data, $subfolder = 'izracuni')
     {
         $destFolder = self::getProjectFolder($area, $projectId, $subfolder);
         $destFilename = $destFolder . $projectFile . '.json';
 
-        if (!is_dir(dirname($destFilename))) {
-            mkdir(dirname($destFilename), 0777, true);
-        }
-
         if (!is_string($data)) {
-            $data = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+            $data = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        } else {
+            json_decode($data, false, 512, JSON_THROW_ON_ERROR);
         }
-        $result = file_put_contents($destFilename, $data);
 
-        return $result;
+        return self::writeFile($destFilename, $data);
+    }
+
+    /**
+     * Zamenja ciljno datoteko šele po uspešnem zapisu celotne vsebine.
+     *
+     * @param string $filename Pot do ciljne datoteke
+     * @param string $data Vsebina datoteke
+     * @return int<0, max> Število zapisanih bajtov
+     */
+    public static function writeFile(string $filename, string $data): int
+    {
+        $dir = dirname($filename);
+        if (!is_dir($dir) && !mkdir($dir, 0777, true) && !is_dir($dir)) {
+            throw new \RuntimeException("Mape $dir ni mogoče ustvariti.");
+        }
+        $tmp = $filename . '.' . bin2hex(random_bytes(8)) . '.tmp';
+        try {
+            if (file_put_contents($tmp, $data) !== strlen($data) || !rename($tmp, $filename)) {
+                throw new \RuntimeException("Datoteke $filename ni mogoče shraniti.");
+            }
+
+            return strlen($data);
+        } finally {
+            if (is_file($tmp)) {
+                unlink($tmp);
+            }
+        }
+    }
+
+    /**
+     * Med izračunom tudi branje vmesnih rezultatov usmeri v novo mapo.
+     *
+     * @param string $root Korenska mapa projekta
+     * @param string $folder Začasna mapa z izračuni
+     * @param callable $run Funkcija za izvedbo izračuna
+     * @return void
+     */
+    public static function withCalculationFolder(string $root, string $folder, callable $run): void
+    {
+        if (isset(self::$calculationFolders[$root])) {
+            throw new \LogicException('Izračun tega projekta že poteka.');
+        }
+        self::$calculationFolders[$root] = $folder . DS;
+        try {
+            $run();
+        } finally {
+            unset(self::$calculationFolders[$root]);
+        }
     }
 
     /**

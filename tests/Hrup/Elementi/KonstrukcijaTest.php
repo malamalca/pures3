@@ -269,4 +269,47 @@ class KonstrukcijaTest extends TestCase
         }
         EOT);
     }
+
+    public function testPonovnaAnalizaInIzvoz(): void
+    {
+        $vhod = json_decode((string)file_get_contents(PROJECTS . 'Hrup/TestniProjekt/podatki/elementi/konstrukcije.json'));
+        $vhod[1]->dodatniSloji = [(object)['vrsta' => 'pritrjen', 'povrsinskaMasa' => 20, 'naziv' => 'Plošča']];
+        foreach ([$vhod[1], $vhod[7], $vhod[0]] as $config) {
+            $k = new Konstrukcija($config);
+            $k->analiza();
+            $prvi = $k->export();
+            $this->assertEquals($prvi, $k->export());
+            $k->analiza();
+            $this->assertEquals($prvi, $k->export());
+        }
+    }
+
+    public function testDeklariranePrilagoditve(): void
+    {
+        $vhod = (object)['id' => 'Z', 'povrsinskaMasa' => 500, 'Rw' => 55];
+        foreach ([[null, null, -2, -7], [0, 0, 0, 0], [-3, -5, -3, -5]] as [$c, $ctr, $prvi, $drugi]) {
+            $vhod->C = $c;
+            $vhod->Ctr = $ctr;
+            $k = new Konstrukcija($vhod);
+            $k->analiza();
+            $z = new ZunanjaKonstrukcija($k);
+            $this->assertEquals([$prvi, $drugi], [$k->C, $k->Ctr]);
+            $this->assertEquals([$prvi, $drugi], [$z->C, $z->Ctr]);
+        }
+    }
+
+    public function testRazsirjeniSpekterOkna(): void
+    {
+        $r = array_combine(Calc::FREKVENCE_TERCE_RAZSIRJENE, range(20, 40));
+        $vhod = (object)['id' => 'O', 'vrsta' => 'okno', 'R' => (object)$r];
+        $okno = new \App\Calc\Hrup\Elementi\OknaVrata($vhod);
+        $this->assertSame(Calc::FREKVENCE_TERCE, array_keys($okno->R));
+        $vhod->R = Calc::terceVrednotenja($r);
+        $osnovno = new \App\Calc\Hrup\Elementi\OknaVrata($vhod);
+        $this->assertSame($osnovno->R, $okno->R);
+        unset($r[500]);
+        $vhod->R = (object)$r;
+        $this->expectException(\InvalidArgumentException::class);
+        new \App\Calc\Hrup\Elementi\OknaVrata($vhod);
+    }
 }

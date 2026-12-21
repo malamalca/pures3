@@ -436,7 +436,7 @@ abstract class KlasifikacijaCone
         $ret->dovod = new \stdClass();
         $ret->dovod->filter = 'hepa';
 
-        $ret->volumenProjekt = $cona->netoProstornina / 2;
+        $ret->volumenProjekt = $cona->netoProstornina * Cona::REFERENCNA_IZMENJAVA_ZRAKA;
 
         return [$ret];
     }

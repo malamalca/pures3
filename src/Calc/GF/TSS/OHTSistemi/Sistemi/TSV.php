@@ -81,10 +81,12 @@ class TSV extends TSSInterface
      */
     public function analiza($toplotneIzgube, OHTSistem $sistem, $cona, $okolje, $params = [])
     {
+        $this->energijaPoEnergentih = [];
         $this->vracljiveIzgubeVTSV = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 
         for ($i = 0; $i < $this->stevilo_iteracij; $i++) {
             $this->potrebnaEnergija = array_subtract_values($cona->energijaTSV, $this->vracljiveIzgubeVTSV);
+            $this->vracljiveIzgubeVTSV = array_fill(0, 12, 0.0);
             $this->potrebnaElektricnaEnergija = [];
             $this->obnovljivaEnergija = [];
             $this->vracljiveIzgube = [];
@@ -151,15 +153,9 @@ class TSV extends TSSInterface
                     throw new \Exception(sprintf('Generator "%s" ne obstaja', $generatorId));
                 }
 
-                // kadar je več iteracij se vracljive izgube upoštevajo, kadar pa je samo ena se pa ne, zato
-                // je potreeben še en korak
-                if ($this->stevilo_iteracij == 1) {
-                    //$nepokritaEnergija = array_subtract_values($nepokritaEnergija, $this->vracljiveIzgubeVTSV);
-                }
-
                 $generator->analiza($nepokritaEnergija, $sistem, $cona, $okolje, ['namen' => 'tsv']);
 
-                $nepokritaEnergija = $generator->nepokritaEnergija['tsv'] ?? [];
+                $nepokritaEnergija = $generator->nepokritaEnergija['tsv'] ?? array_fill(0, 12, 0.0);
 
                 $this->potrebnaEnergija = array_sum_values($this->potrebnaEnergija, $generator->toplotneIzgube['tsv']);
 

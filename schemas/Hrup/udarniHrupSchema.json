@@ -53,7 +53,10 @@
                 "$ref": "#/definitions/mera"
             },
             "prostorninaSprejemnegaProstora": {
-                "$ref": "#/definitions/mera"
+                "allOf": [
+                    {"$ref": "#/definitions/mera"},
+                    {"minimum": 0, "exclusiveMinimum": true}
+                ]
             },
             "minLnw": {
                 "type": "number",

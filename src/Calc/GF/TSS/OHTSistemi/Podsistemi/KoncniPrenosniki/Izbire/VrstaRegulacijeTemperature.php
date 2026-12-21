@@ -55,7 +55,12 @@ enum VrstaRegulacijeTemperature: string
         switch (get_class($prenosnik)) {
             case \App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\Hlajenje\StenskiKonvektor::class:
             case \App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\Hlajenje\StropniKonvektor::class:
-                $ret = [-2.5, -1.8, -0.7, -0.7, -0.5, -1.6];
+            case \App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\Hlajenje\PloskovnoHlajenje::class:
+                // Excel, list C, AA196:AB201; "S sobnimi termostati" = -1,6
+                $ret = [-2.5, -1.8, -0.7, -0.7, -0.5, 6 => -1.6];
+                if (!isset($ret[$this->getOrdinal()])) {
+                    throw new \Exception(sprintf('Regulacija "%s" za hlajenje ni podprta', $this->toString()));
+                }
 
                 return $ret[$this->getOrdinal()];
             case \App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\PloskovnoOgrevalo::class:

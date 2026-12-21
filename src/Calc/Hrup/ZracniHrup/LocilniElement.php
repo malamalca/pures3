@@ -58,6 +58,12 @@ class LocilniElement
             $config = json_decode($config);
         }
 
+        if (isset($config->idDodatnegaSloja)) {
+            if (isset($config->idDodatnegaSloja1) && $config->idDodatnegaSloja !== $config->idDodatnegaSloja1) {
+                throw new \InvalidArgumentException('locilniElement ima različna sklica na prvi dodatni sloj.');
+            }
+            $this->idDodatnegaSloja1 = $config->idDodatnegaSloja;
+        }
         $EvalMath = new EvalMath();
 
         $reflect = new \ReflectionClass(self::class);
@@ -102,6 +108,11 @@ class LocilniElement
      */
     public function analiza()
     {
+        if ($this->povrsina <= 0 || !is_finite($this->povrsina)) {
+            throw new \InvalidArgumentException('locilniElement.povrsina mora biti pozitivna.');
+        }
+        Konstrukcija::poisciSloj($this->konstrukcija, $this->idDodatnegaSloja1);
+        Konstrukcija::poisciSloj($this->konstrukcija, $this->idDodatnegaSloja2);
         $this->Rw = $this->konstrukcija->Rw + Calc::combineDeltaR(
             $this->konstrukcija,
             $this->idDodatnegaSloja1,

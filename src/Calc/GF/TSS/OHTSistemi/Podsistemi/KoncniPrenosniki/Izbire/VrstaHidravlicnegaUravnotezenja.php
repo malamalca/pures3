@@ -45,6 +45,7 @@ enum VrstaHidravlicnegaUravnotezenja: string
         switch (get_class($prenosnik)) {
             case \App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\Hlajenje\StenskiKonvektor::class:
             case \App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\Hlajenje\StropniKonvektor::class:
+            case \App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\Hlajenje\PloskovnoHlajenje::class:
                 $do10Prenosnikov = [-0.6, -0.3, -0.2, -0.1, -0.0];
                 $nad10Prenosnikov = [-0.6, -0.4, -0.3, -0.2, -0.0];
 

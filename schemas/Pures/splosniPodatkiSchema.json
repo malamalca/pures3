@@ -5,10 +5,16 @@
     "properties": {
         "stavba": {
             "type": "object",
+            "anyOf": [
+                {"properties": {"vrsta": {"enum": ["manjzahtevna", "zahtevna"]}}},
+                {"required": ["ogrevanaPovrsina", "vgrajeniSistemi"]}
+            ],
             "required": ["naziv", "lokacija", "KO", "parcele", "koordinate", "klasifikacija", "vrsta", "tip", "javna"],
             
             "properties": {
                 "naziv": {"type": "string"},
+                "ogrevanaPovrsina": {"type": "number", "minimum": 0, "exclusiveMinimum": true},
+                "vgrajeniSistemi": {"type": "object"},
                 "lokacija": {"type": "string"},
                 "KO": {"type": "string"},
                 "parcele": {"type": "array", "minItems": 1},

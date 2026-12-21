@@ -172,7 +172,7 @@ class RazvodTSV extends Razvod
             $fe_crpalke = $this->izracunFaktorjaRabeEnergijeCrpalke($cona, $okolje);
             // hidravlična moč razvoda (P_hydr); vnesena moč črpalke (moc) je električna moč P_pump
             $hidravlicnaMoc = $this->izracunHidravlicneMoci($cona, $okolje);
-            $this->crpalka->moc = $this->crpalka->moc ?? $hidravlicnaMoc;
+            // Hidravlična moč ni vhodna električna moč črpalke pri naslednji iteraciji.
 
             // z – čas delovanja črpalke (v urah na dan) [h]
             // enačba (142)

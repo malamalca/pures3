@@ -21,61 +21,59 @@ class IzracunElementov extends Command
     {
         parent::run();
 
-        $konstrukcijeIn = App::loadProjectData('Hrup', $projectId, 'elementi' . DS . 'konstrukcije');
-        if (!empty($konstrukcijeIn)) {
-            if (!$this->validateSchema(json: $konstrukcijeIn, schema: 'konstrukcije', area: 'Hrup')) {
+        $knjiznice = [
+            'konstrukcije' => Konstrukcija::class,
+            'oknaVrata' => OknaVrata::class,
+            'maliElementi' => MaliElement::class,
+        ];
+        $rezultati = [];
+        foreach ($knjiznice as $ime => $razred) {
+            $pot = 'elementi' . DS . $ime;
+            $vhod = App::loadProjectData('Hrup', $projectId, $pot) ?? [];
+            if (!$this->validateSchema($vhod, $ime, 'Hrup')) {
                 return;
             }
 
-            $konstrukcijeOut = [];
-            foreach ($konstrukcijeIn as $konstrukcijaConfig) {
-                $konstrukcija = new Konstrukcija($konstrukcijaConfig);
-                $konstrukcija->analiza();
-                $konstrukcijeOut[] = $konstrukcija->export();
+            $this->preveriOznake($vhod, $pot);
+            $rezultati[$pot] = [];
+            foreach ($vhod as $i => $config) {
+                if ($ime === 'konstrukcije') {
+                    $this->preveriOznake($config->dodatniSloji ?? [], $pot . "[$i].dodatniSloji");
+                }
+                $element = new $razred($config);
+                $element->analiza();
+                $rezultati[$pot][] = $element->export();
             }
-
-            if (count($konstrukcijeOut) == 0) {
-                throw new \Exception('Konstrukcije obstajajo.');
-            }
-
-            App::saveProjectCalculation('Hrup', $projectId, 'elementi' . DS . 'konstrukcije', $konstrukcijeOut);
         }
-
-        $oknaVrataIn = App::loadProjectData('Hrup', $projectId, 'elementi' . DS . 'oknaVrata');
-        if (!empty($oknaVrataIn)) {
-            if (!$this->validateSchema(json: $oknaVrataIn, schema: 'oknaVrata', area: 'Hrup')) {
-                return;
-            }
-
-            $oknaVrataOut = [];
-            foreach ($oknaVrataIn as $oknaVrataConfig) {
-                $oknaVrata = new OknaVrata($oknaVrataConfig);
-                $oknaVrata->analiza();
-                $oknaVrataOut[] = $oknaVrata->export();
-            }
-
-            if (count($oknaVrataOut) == 0) {
-                throw new \Exception('OknaVrata ne obstajajo.');
-            }
-
-            App::saveProjectCalculation('Hrup', $projectId, 'elementi' . DS . 'oknaVrata', $oknaVrataOut);
+        foreach ($rezultati as $pot => $seznam) {
+            App::saveProjectCalculation('Hrup', $projectId, $pot, $seznam);
         }
+    }
 
-        $maliElementiIn = App::loadProjectData('Hrup', $projectId, 'elementi' . DS . 'maliElementi');
-        if (!empty($maliElementiIn)) {
-            if (!$this->validateSchema(json: $maliElementiIn, schema: 'maliElementi', area: 'Hrup')) {
-                return;
+    /**
+     * @param array $elementi Zapisi iste knjižnice ali sloji ene konstrukcije
+     * @param string $pot Pot do vhodnega seznama
+     * @return void
+     */
+    private function preveriOznake(array $elementi, string $pot): void
+    {
+        $indeksi = [];
+        foreach ($elementi as $i => $element) {
+            if (!isset($element->id)) {
+                continue;
             }
-            $maliElementiOut = [];
-            foreach ($maliElementiIn as $maliElementConfig) {
-                $maliElement = new MaliElement($maliElementConfig);
-                $maliElement->analiza();
-                $maliElementiOut[] = $maliElement->export();
+            $id = $element->id;
+            if (isset($indeksi[$id])) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Podvojen id "%s" v %s[%d] in %s[%d].',
+                    $id,
+                    $pot,
+                    $indeksi[$id],
+                    $pot,
+                    $i
+                ));
             }
-            if (count($maliElementiOut) == 0) {
-                throw new \Exception('Mali elementi ne obstajajo.');
-            }
-            App::saveProjectCalculation('Hrup', $projectId, 'elementi' . DS . 'maliElementi', $maliElementiOut);
+            $indeksi[$id] = $i;
         }
     }
 }

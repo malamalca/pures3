@@ -11,8 +11,8 @@ php bin/hrup.php IzracunProjekta TestniProjekt --noPdf
 ```
 
 Prvi ukaz izračuna samo odmevni hrup, drugi celoten projekt. Brez `--noPdf` se izdelata
-tudi izkaz in elaborat. Rezultat je v `izracuni/odmevniHrup.json`. Manjkajoč vhod se zaradi
-združljivosti s starimi projekti preskoči; prazen seznam `[]` shrani prazen rezultat.
+tudi izkaz in elaborat. Rezultat je v `izracuni/odmevniHrup.json`. Manjkajoč vhod in
+prazen seznam `[]` shranita prazen rezultat, da se prejšnji prostori ne izpišejo v novem izkazu.
 
 ## Potek izračuna
 

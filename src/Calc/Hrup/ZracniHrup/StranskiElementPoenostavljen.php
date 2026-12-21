@@ -88,6 +88,12 @@ class StranskiElementPoenostavljen
             $config = json_decode($config);
         }
 
+        if (isset($config->idDodatnegaSloja1)) {
+            if (isset($config->idDodatnegaSloja) && $config->idDodatnegaSloja1 !== $config->idDodatnegaSloja) {
+                throw new \InvalidArgumentException('Stranski element ima različna sklica na isti dodatni sloj.');
+            }
+            $this->idDodatnegaSloja = $config->idDodatnegaSloja1;
+        }
         $EvalMath = new EvalMath();
 
         $reflect = new \ReflectionClass(self::class);
@@ -120,6 +126,10 @@ class StranskiElementPoenostavljen
      */
     public function analiza()
     {
+        Konstrukcija::poisciSloj($this->konstrukcija, $this->idDodatnegaSloja);
+        if ($this->povrsina <= 0 || $this->dolzinaSpoja <= 0 || !is_finite($this->povrsina + $this->dolzinaSpoja)) {
+            throw new \InvalidArgumentException('Polji povrsina in dolzinaSpoja morata biti pozitivni.');
+        }
         $this->M = log10($this->locilniElement->konstrukcija->povrsinskaMasa / $this->konstrukcija->povrsinskaMasa);
 
         $this->Kmin_Df = 10 * log10($this->dolzinaSpoja *
@@ -133,20 +143,20 @@ class StranskiElementPoenostavljen
 
         $faktorjiK = $this->vrstaSpoja->faktorjiK($this->M);
 
-        $indexDf = $this->pozicijeElementov->locilni > $this->pozicijeElementov->oddajni ?
-            $this->pozicijeElementov->oddajni . $this->pozicijeElementov->locilni :
-            $this->pozicijeElementov->locilni . $this->pozicijeElementov->oddajni;
-        $this->K_Df = $faktorjiK['K' . $indexDf];
+        $p = $this->pozicijeElementov ?? null;
+        if (!isset($p->locilni, $p->oddajni, $p->izvorni)) {
+            throw new \InvalidArgumentException('Manjka pozicijeElementov.');
+        }
+        $faktor = function (int $a, int $b) use ($faktorjiK): float {
+            $kljuc = 'K' . min($a, $b) . max($a, $b);
 
-        $indexFf = $this->pozicijeElementov->izvorni > $this->pozicijeElementov->oddajni ?
-            $this->pozicijeElementov->oddajni . $this->pozicijeElementov->izvorni :
-            $this->pozicijeElementov->izvorni . $this->pozicijeElementov->oddajni;
-        $this->K_Ff = $faktorjiK['K' . $indexFf];
-
-        $indexFd = $this->pozicijeElementov->izvorni > $this->pozicijeElementov->locilni ?
-            $this->pozicijeElementov->locilni . $this->pozicijeElementov->izvorni :
-            $this->pozicijeElementov->izvorni . $this->pozicijeElementov->locilni;
-        $this->K_Fd = $faktorjiK['K' . $indexFd];
+            return $faktorjiK[$kljuc] ?? throw new \InvalidArgumentException(
+                "pozicijeElementov ($a, $b) ne ustrezajo spoju " . $this->vrstaSpoja->value
+            );
+        };
+        $this->K_Df = $faktor($p->locilni, $p->oddajni);
+        $this->K_Ff = $faktor($p->izvorni, $p->oddajni);
+        $this->K_Fd = $faktor($p->izvorni, $p->locilni);
 
         $this->R_Df = ($this->locilniElement->konstrukcija->Rw + $this->konstrukcija->Rw) / 2
             + Calc::combineDeltaR(

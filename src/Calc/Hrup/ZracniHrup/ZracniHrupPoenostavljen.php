@@ -14,10 +14,10 @@ class ZracniHrupPoenostavljen
     public float $povrsina = 0;
 
     public float $Rw = 0;
-    public float $minRw = 0;
+    public ?float $minRw = null;
 
     public LocilniElement $locilniElement;
-    public array $stranskiElementi;
+    public array $stranskiElementi = [];
 
     private array $options = [];
 
@@ -39,7 +39,7 @@ class ZracniHrupPoenostavljen
         if (isset($config->locilniElement)) {
             $konstrukcijaConfig = array_first_callback(
                 $this->konstrukcijeLib,
-                fn($k) => $k->id == $config->locilniElement->idKonstrukcije
+                fn($k) => $k->id === $config->locilniElement->idKonstrukcije
             );
             if (!$konstrukcijaConfig) {
                 throw new \Exception(sprintf(
@@ -76,10 +76,10 @@ class ZracniHrupPoenostavljen
                     break;
                 case 'stranskiElementi':
                     if (isset($config->stranskiElementi)) {
-                        foreach ($config->stranskiElementi as $stranskiElementiConfig) {
+                        foreach ($config->stranskiElementi as $i => $stranskiElementiConfig) {
                             $libKonstrukcijaConfig = array_first_callback(
                                 $this->konstrukcijeLib,
-                                fn($kons) => $stranskiElementiConfig->idKonstrukcije == $kons->id
+                                fn($kons) => $stranskiElementiConfig->idKonstrukcije === $kons->id
                             );
                             if (!$libKonstrukcijaConfig) {
                                 throw new \Exception(sprintf(
@@ -87,11 +87,19 @@ class ZracniHrupPoenostavljen
                                     $stranskiElementiConfig->idKonstrukcije
                                 ));
                             }
-                            $stranskiElement = new StranskiElementPoenostavljen(
-                                new Konstrukcija($libKonstrukcijaConfig),
-                                $this->locilniElement,
-                                $stranskiElementiConfig
-                            );
+                            try {
+                                $stranskiElement = new StranskiElementPoenostavljen(
+                                    new Konstrukcija($libKonstrukcijaConfig),
+                                    $this->locilniElement,
+                                    $stranskiElementiConfig
+                                );
+                            } catch (\InvalidArgumentException $e) {
+                                throw new \InvalidArgumentException(
+                                    "zracniHrup[$config->id].stranskiElementi[$i]." . $e->getMessage(),
+                                    0,
+                                    $e
+                                );
+                            }
                             $this->stranskiElementi[] = $stranskiElement;
                         }
                     }

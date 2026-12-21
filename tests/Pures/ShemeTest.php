@@ -8,6 +8,24 @@ use PHPUnit\Framework\TestCase;
 
 class ShemeTest extends TestCase
 {
+    public function testKlasifikacijeInPrezracevanjeCone(): void
+    {
+        $shema = json_decode(file_get_contents(SCHEMAS . 'Pures/coneSchema.json'));
+        $cona = json_decode(file_get_contents(PROJECTS . 'Pures/TestniProjekt/podatki/cone.json'))[0];
+        foreach ($shema->items->properties->klasifikacija->enum as $oznaka) {
+            $cona->klasifikacija = $oznaka;
+            $this->assertTrue($this->jeVeljaven('cone', json_encode([$cona])));
+            $this->assertNotNull(\App\Calc\GF\Cone\KlasifikacijeCone\KlasifikacijaConeFactory::create($oznaka));
+        }
+        $cona->klasifikacija = 'Iz-2';
+        $this->assertFalse($this->jeVeljaven('cone', json_encode([$cona])));
+        $cona->klasifikacija = 'St-1';
+        $cona->prezracevanje = (object)['vrsta' => 'napaka'];
+        $this->assertFalse($this->jeVeljaven('cone', json_encode([$cona])));
+        $cona->prezracevanje = (object)['vrsta' => 'naravno', 'izmenjava' => (object)['ogrevanje' => 1]];
+        $this->assertFalse($this->jeVeljaven('cone', json_encode([$cona])));
+    }
+
     /**
      * Preveri json glede na shemo
      *
@@ -310,10 +328,19 @@ class ShemeTest extends TestCase
             ['čas delovanja črpalke izven obsega', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"razvodi":[{"id":"R","vrsta":"toplavoda","ceviHorizontaliVodi":{},"ceviDvizniVodi":{},"ceviPrikljucniVodi":{},"crpalka":{"casDelovanja":26}}]}]', false],
             ['radiatorji brez namestitve', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"R","vrsta":"radiatorji"}]}]', false],
             ['ploskovna ogrevala: stropno', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"P","vrsta":"ploskovnaOgrevala","sistem":"stropno","izolacija":"100%"}]}]', true],
-            ['ploskovna ogrevala: stara oblika "stopno"', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"P","vrsta":"ploskovnaOgrevala","sistem":"stopno","izolacija":"100%"}]}]', true],
+            ['ploskovna ogrevala: napačna oblika "stopno"', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"P","vrsta":"ploskovnaOgrevala","sistem":"stopno","izolacija":"100%"}]}]', false],
             ['ploskovna ogrevala: neveljaven sistem', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"P","vrsta":"ploskovnaOgrevala","sistem":"strop","izolacija":"100%"}]}]', false],
             ['ploskovna ogrevala brez izolacije', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"P","vrsta":"ploskovnaOgrevala","sistem":"talno_mokri"}]}]', false],
             ['neveljavna regulacija temperature', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"K","vrsta":"konvektorji","regulacijaTemperature":"pametna"}]}]', false],
+            ['hladilni konvektor s termostatom na peči', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"K","vrsta":"hladilniStenskiKonvektor","regulacijaTemperature":"termostatNaPeci"}]}]', false],
+            ['hladilni konvektor s sobnim termostatom', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"K","vrsta":"hladilniStropniKonvektor","regulacijaTemperature":"sobniTermostat"}]}]', true],
+            ['ploskovno hlajenje s termostatom na peči', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"K","vrsta":"ploskovnoHlajenje","sistem":"stropno","regulacijaTemperature":"termostatNaPeci"}]}]', false],
+            ['radiatorji s sobnim termostatom', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"R","vrsta":"radiatorji","namestitev":"zunanjeStene","regulacijaTemperature":"sobniTermostat"}]}]', false],
+            ['radiatorji s PI-krmilnikom', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"R","vrsta":"radiatorji","namestitev":"zunanjeStene","regulacijaTemperature":"PI-krmilnik"}]}]', true],
+            ['peč na drva brez regulacije', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"P","vrsta":"pecNaDrva"}]}]', false],
+            ['električno ogrevalo s centralno regulacijo', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"E","vrsta":"elektricnoOgrevalo","regulacijaTemperature":"centralna"}]}]', false],
+            ['peč na drva s sobnim termostatom', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"P","vrsta":"pecNaDrva","regulacijaTemperature":"sobniTermostat"}]}]', true],
+            ['električno ogrevalo s PI-krmilnikom', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"prenosniki":[{"id":"E","vrsta":"elektricnoOgrevalo","regulacijaTemperature":"PI-krmilnik"}]}]', true],
             ['posredno ogrevan hranilnik z močjo črpalke', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"hranilniki":[{"id":"H","vrsta":"posrednoOgrevan","volumen":200,"mocCrpalke":50}]}]', true],
             ['črpalka razvoda TSV izven ogrevane cone', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"razvodi":[{"id":"R","vrsta":"toplavoda","ceviHorizontaliVodi":{},"ceviDvizniVodi":{},"ceviPrikljucniVodi":{},"crpalka":{"vOgrevaniConi":false}}]}]', true],
             ['hranilnik brez volumna', '[{"idCone":"C1","vrsta":"toplovodni",' . $generator . ',"hranilniki":[{"id":"H","vrsta":"posrednoOgrevan"}]}]', false],

@@ -45,7 +45,7 @@ class Prostor
     public ?float $Ctr = null;
     public ?string $prilagoditveniFaktor = null;
 
-    public array $fasade;
+    public array $fasade = [];
     private \stdClass $elementi;
 
     private array $options;
@@ -96,8 +96,16 @@ class Prostor
             switch ($prop->getName()) {
                 case 'fasade':
                     if (!empty($config->fasade)) {
-                        foreach ($config->fasade as $fasadaConfig) {
-                            $fasada = new Fasada($this->elementi, $fasadaConfig, ['model' => $this->model]);
+                        foreach ($config->fasade as $i => $fasadaConfig) {
+                            try {
+                                $fasada = new Fasada($this->elementi, $fasadaConfig, ['model' => $this->model]);
+                            } catch (\InvalidArgumentException $e) {
+                                throw new \InvalidArgumentException(
+                                    "zunanjiHrup[$this->id].fasade[$i] " . $e->getMessage(),
+                                    0,
+                                    $e
+                                );
+                            }
                             $this->Sf += $fasada->povrsina;
                             $this->fasade[] = $fasada;
                         }
@@ -130,6 +138,11 @@ class Prostor
     {
         Log::info(sprintf('"%s": Začetek analize zunanjega hrupa - prostor', $this->id));
 
+        if (!$this->fasade || $this->prostornina <= 0 || $this->odmevniCas <= 0 || !is_finite($this->prostornina)) {
+            throw new \InvalidArgumentException(
+                "zunanjiHrup[$this->id] zahteva fasade, pozitivno prostornino in pozitiven odmevni čas."
+            );
+        }
         $this->Af = 0.163 * $this->prostornina / $this->odmevniCas;
 
         $this->Sf = 0;

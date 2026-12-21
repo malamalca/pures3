@@ -141,6 +141,17 @@ class ProjektiController extends Controller
     }
 
     /**
+     * Prikaz grafičnih kazalnikov energetske izkaznice
+     *
+     * @param string $projectId Building name
+     * @return void
+     */
+    public function izkaznica($projectId)
+    {
+        $this->kazalniki($projectId);
+    }
+
+    /**
      * Prikaz naslovnice
      *
      * @param string $projectId Building name

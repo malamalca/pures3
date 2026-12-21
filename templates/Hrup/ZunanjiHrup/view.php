@@ -1,4 +1,5 @@
 <?php
+    use App\Calc\Hrup\ZunanjiHrup\Fasada;
     use App\Core\App;
     use App\Lib\Calc;
     use App\Lib\Charts\Chart;
@@ -84,7 +85,7 @@
     <tr>
         <td class="w-20">Nivo zunanjega hrupa:</td>
         <td class="w-10 right strong">L<sub>zunaj, 2m</sub>=</td>
-        <td colspan="2" class="left strong"><?= h($prostor->Lzunaj) ?> dBA</td>
+        <td colspan="2" class="left strong"><?= h($prostor->Lzunaj) ?> dBA (vnos za prostor)</td>
     </tr>
     <tr>
         <td class="w-20">Model izračuna:</td>
@@ -93,6 +94,9 @@
             <?= $podroben ?
                 'podroben, po tercah (SIST EN 12354-3, 4.2; vrednotenje SIST EN ISO 717-1)' :
                 'poenostavljen' ?>
+            <?php if ($podroben) { ?>
+                <br />Enoštevilčne vrednosti elementov so informativne. Fasada se sešteva po tercah.
+            <?php } ?>
         </td>
     </tr>
 </table>
@@ -127,8 +131,8 @@
                     <th class="center strong">R<sub>w</sub> (C; C<sub>tr</sub>)</th>
                     <th class="center strong">R<sub>p,w</sub> (C; C<sub>tr</sub>)</th>
                     <th class="center strong">Št.</th>
-                    <th class="center strong">Površina<br />[m²]</th>
-                    <th class="center strong">Razmerje površin<br />S<sub>i</sub>/S<sub>f</sub> ali 10/S<sub>f</sub></th>
+                    <th class="center strong">Površina kosa<br />[m²]</th>
+                    <th class="center strong">Delež vseh kosov</th>
                     <th class="center strong">R<sub>p,w</sub>+C<?= $fasada->vplivPrometa ? '<sub>tr</sub>' : '' ?></th>
                 </tr>
             <?php
@@ -181,10 +185,11 @@
                     </td>
                     <td class="center"><?= $this->numFormat($konstrukcija->stevilo, 0) ?></td>
                     <td class="center"><?= $this->numFormat($konstrukcija->povrsina, 2) ?></td>
-                    <td class="center"><?= $this->numFormat($konstrukcija->povrsina / $fasada->povrsina, 2) ?></td>
+                    <td class="center"><?= $this->numFormat(Fasada::delez($konstrukcija, $fasada->povrsina), 2) ?></td>
                     <td class="center"><?= $this->numFormat($konstrukcija->Rw + ($fasada->vplivPrometa ? $konstrukcija->Ctr : $konstrukcija->C), 0) ?> dB
-                        <br />
-                        <?= sprintf('%.1E', $konstrukcija->povrsina * $konstrukcija->stevilo / $fasada->povrsina * pow(10, -($konstrukcija->Rw + ($fasada->vplivPrometa ? $konstrukcija->Ctr : $konstrukcija->C)) / 10) * $konstrukcija->stevilo) ?>
+                        <?php if (!$podroben) { ?>
+                        <br /><?= sprintf('%.1E', Fasada::prispevek($konstrukcija, $fasada->povrsina, $fasada->vplivPrometa)) ?>
+                        <?php } ?>
                     </td>
                 </tr>
             <?php
@@ -215,10 +220,11 @@
                     </td>
                     <td class="center"><?= $this->numFormat($konstrukcija->stevilo, 0) ?></td>
                     <td class="center"><?= $this->numFormat($konstrukcija->povrsina, 2) ?></td>
-                    <td class="center"><?= $this->numFormat($konstrukcija->povrsina / $fasada->povrsina, 2) ?></td>
+                    <td class="center"><?= $this->numFormat(Fasada::delez($konstrukcija, $fasada->povrsina), 2) ?></td>
                     <td class="center"><?= $this->numFormat($konstrukcija->Rw + ($fasada->vplivPrometa ? $konstrukcija->Ctr : $konstrukcija->C), 0) ?> dB
-                        <br />
-                        <?= sprintf('%.1E', $konstrukcija->povrsina * $konstrukcija->stevilo / $fasada->povrsina * pow(10, -($konstrukcija->Rw + ($fasada->vplivPrometa ? $konstrukcija->Ctr : $konstrukcija->C)) / 10) * $konstrukcija->stevilo) ?>
+                        <?php if (!$podroben) { ?>
+                        <br /><?= sprintf('%.1E', Fasada::prispevek($konstrukcija, $fasada->povrsina, $fasada->vplivPrometa)) ?>
+                        <?php } ?>
                     </td>
                 </tr>
             <?php
@@ -240,10 +246,10 @@
                         <span class="nowrap"><?= $this->numFormat($libMaliElement->Rw, 0) ?> 
                         (<?= $this->numFormat($libMaliElement->C, 0) ?>; <?= $this->numFormat($libMaliElement->Ctr, 0) ?>)</span><br />
                         <?php
-                            if (isset($konstrukcija->length)) {
+                            if (isset($konstrukcija->dolzina)) {
                         ?>
                         <div class="small">
-                            L =<?= $this->numFormat($konstrukcija->length, 2) ?> m
+                            L =<?= $this->numFormat($konstrukcija->dolzina, 2) ?> m
                         </div>
                         <?php
                             }
@@ -255,10 +261,11 @@
                     </td>
                     <td class="center"><?= $this->numFormat($konstrukcija->stevilo, 0) ?></td>
                     <td class="center">&nbsp;</td>
-                    <td class="center">&nbsp;</td>
+                    <td class="center"><?= $this->numFormat(Fasada::delez($konstrukcija, $fasada->povrsina), 2) ?></td>
                     <td class="center"><?= $this->numFormat($konstrukcija->Rw + ($fasada->vplivPrometa ? $konstrukcija->Ctr : $konstrukcija->C), 0) ?> dB
-                        <br />
-                        <?= sprintf('%.1E', 10 * $konstrukcija->stevilo / $fasada->povrsina * pow(10, -($konstrukcija->Rw + ($fasada->vplivPrometa ? $konstrukcija->Ctr : $konstrukcija->C)) / 10) * $konstrukcija->stevilo) ?>
+                        <?php if (!$podroben) { ?>
+                        <br /><?= sprintf('%.1E', Fasada::prispevek($konstrukcija, $fasada->povrsina, $fasada->vplivPrometa)) ?>
+                        <?php } ?>
                     </td>
                 </tr>
             <?php

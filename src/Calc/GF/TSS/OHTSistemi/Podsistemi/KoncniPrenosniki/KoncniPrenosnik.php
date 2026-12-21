@@ -143,6 +143,19 @@ abstract class KoncniPrenosnik extends TSSInterface
     }
 
     /**
+     * Ali generator hladu pri tem prenosniku pokriva tudi energijo za razvlaževanje (QDHU,nd)
+     *
+     * Excel, list C, I101: razvlaževanje se upošteva pri ventilatorskih konvektorjih, pri ploskovnem
+     * hlajenju pa ne (razvlaževanje mora zagotoviti drug sistem).
+     *
+     * @return bool
+     */
+    public function upostevaRazvlazevanje(): bool
+    {
+        return true;
+    }
+
+    /**
      * ft,TČ za radiatorje in konvektorje: tabela po FC, zaokroženem na desetinke in omejenem na 1,0
      *
      * @param float $faktorObremenitve Faktor obremenitve toplotne črpalke FC
@@ -198,6 +211,12 @@ abstract class KoncniPrenosnik extends TSSInterface
                 $faktorDeltaT = 0.0;
             } else {
                 $faktorDeltaT = $deltaT / ($notranjaT - $okolje->zunanjaT[$mesec] - $this->deltaT_sol);
+            }
+
+            // Excel, list C, I124: pri hlajenju so izgube prenosnika le pri pozitivnem faktorju, sicer 0
+            // (npr. razvlaževanje v mesecu, ko je θi - θe - Δθsol > 0)
+            if ($namen == 'hlajenje' && $faktorDeltaT < 0) {
+                $faktorDeltaT = 0.0;
             }
 
             $this->toplotneIzgube[$namen][$mesec] = $vneseneIzgube[$mesec] * $faktorDeltaT;

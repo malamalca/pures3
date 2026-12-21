@@ -34,7 +34,7 @@ class PloskovnoOgrevalo extends KoncniPrenosnik
     {
         parent::__construct($config);
 
-        $this->sistemOgreval = VrstaSistemaPloskovnihOgreval::izVhoda($config->sistem);
+        $this->sistemOgreval = VrstaSistemaPloskovnihOgreval::from($config->sistem);
         $this->izolacija = VrstaIzolacijePloskovnihOgreval::from($config->izolacija);
 
         $this->hidravlicnoUravnotezenje =

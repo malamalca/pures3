@@ -14,6 +14,13 @@ use App\Core\TechnicalReport;
 class PdfIzvoz extends Command
 {
     /**
+     * @param string|null $izhodnaMapa Začasna mapa s končnim ločilom pri skupnem izračunu
+     */
+    public function __construct(private ?string $izhodnaMapa = null)
+    {
+    }
+
+    /**
      * Command run routine
      *
      * @param string|null $projectId Project id.
@@ -29,7 +36,14 @@ class PdfIzvoz extends Command
         $view = new PdfView([], ['layout' => $pdfLayout]);
         $view->area = 'Hrup';
         $view->set('projectId', $projectId);
-        $view->set('splosniPodatki', App::loadProjectData('Hrup', $projectId, 'splosniPodatki'));
+        $splosni = App::loadProjectData('Hrup', $projectId, 'splosniPodatki');
+        if (!$this->validateSchema($splosni ?? [], 'splosniPodatki', 'Hrup')) {
+            return;
+        }
+        if (!isset($splosni->zunanjiHrup)) {
+            throw new \InvalidArgumentException('Za izvoz PDF manjka splosniPodatki.zunanjiHrup.');
+        }
+        $view->set('splosniPodatki', $splosni);
         $view->set('konstrukcije', App::loadProjectCalculation('Hrup', $projectId, 'elementi' . DS . 'konstrukcije'));
         $view->set('oknaVrata', App::loadProjectCalculation('Hrup', $projectId, 'elementi' . DS . 'oknaVrata'));
         $view->set('maliElementi', App::loadProjectCalculation('Hrup', $projectId, 'elementi' . DS . 'maliElementi'));
@@ -116,7 +130,7 @@ class PdfIzvoz extends Command
         $splosniPodatki = $view->get('splosniPodatki');
         $imeElaborata = App::nazivVImeDatoteke($splosniPodatki->stavba->naziv ?? null);
 
-        $pdfFolder = App::getProjectFolder('Hrup', $projectId, 'pdf');
+        $pdfFolder = $this->izhodnaMapa ?? App::getProjectFolder('Hrup', $projectId, 'pdf');
         if (!is_dir($pdfFolder)) {
             mkdir($pdfFolder, 0777, true);
         }
@@ -146,7 +160,7 @@ class PdfIzvoz extends Command
         $splosniPodatki = $view->get('splosniPodatki');
         $imeElaborata = App::nazivVImeDatoteke($splosniPodatki->stavba->naziv ?? null);
 
-        $pdfFolder = App::getProjectFolder('Hrup', $projectId, 'pdf');
+        $pdfFolder = $this->izhodnaMapa ?? App::getProjectFolder('Hrup', $projectId, 'pdf');
         if (!is_dir($pdfFolder)) {
             mkdir($pdfFolder, 0777, true);
         }

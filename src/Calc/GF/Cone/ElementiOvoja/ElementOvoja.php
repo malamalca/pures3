@@ -88,11 +88,23 @@ abstract class ElementOvoja
         $this->opis = $config->opis ?? '';
 
         $this->stevilo = $config->stevilo ?? 1;
+        if ($this->stevilo < 1) {
+            throw new \DomainException("Število elementov $this->id mora biti pozitivno.");
+        }
 
         $this->orientacija = $config->orientacija ?? '';
         $this->naklon = $config->naklon ?? 0;
 
         if (isset($config->A) && isset($config->B)) {
+            foreach (['A', 'B'] as $mera) {
+                if (is_string($config->$mera)) {
+                    $config->$mera = (float)$EvalMath->e($config->$mera);
+                }
+                if (!is_finite($config->$mera) || $config->$mera <= 0) {
+                    throw new \DomainException("Mera $mera elementa $this->id mora biti pozitivna.");
+                }
+                $EvalMath->setVar($mera, $config->$mera);
+            }
             $this->povrsina = $config->A * $config->B;
         } else {
             $povrsina = $config->povrsina ?? 0;

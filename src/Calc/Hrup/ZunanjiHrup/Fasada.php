@@ -80,6 +80,7 @@ class Fasada
 
         $EvalMath = new EvalMath();
 
+        $nosilci = [];
         $reflect = new \ReflectionClass(self::class);
         $props = $reflect->getProperties(\ReflectionProperty::IS_PUBLIC);
         foreach ($props as $prop) {
@@ -89,7 +90,7 @@ class Fasada
                         foreach ($config->konstrukcije as $konstrukcijaConfig) {
                             $libKonstrukcija = array_first_callback(
                                 $this->konstrukcijeLib->konstrukcije,
-                                fn($kons) => $konstrukcijaConfig->idKonstrukcije == $kons->id
+                                fn($kons) => $konstrukcijaConfig->idKonstrukcije === $kons->id
                             );
                             if (!$libKonstrukcija) {
                                 throw new \Exception(sprintf(
@@ -102,6 +103,17 @@ class Fasada
                                 new Konstrukcija($libKonstrukcija),
                                 $konstrukcijaConfig
                             );
+                            if ($konstrukcija->povrsina <= 0 || $konstrukcija->stevilo < 1) {
+                                throw new \InvalidArgumentException(
+                                    'Površina in število sten morata biti pozitivna.'
+                                );
+                            }
+                            if (isset($konstrukcija->id)) {
+                                if (isset($nosilci[$konstrukcija->id])) {
+                                    throw new \InvalidArgumentException("Podvojen id nosilca $konstrukcija->id.");
+                                }
+                                $nosilci[$konstrukcija->id] = $konstrukcija;
+                            }
                             $this->konstrukcije[] = $konstrukcija;
                             $this->povrsina += $konstrukcija->povrsina * $konstrukcija->stevilo;
                         }
@@ -112,7 +124,7 @@ class Fasada
                         foreach ($config->oknaVrata as $oknaVrataConfig) {
                             $libOknaVrata = array_first_callback(
                                 $this->konstrukcijeLib->oknaVrata,
-                                fn($ov) => $oknaVrataConfig->idOknaVrata == $ov->id
+                                fn($ov) => $oknaVrataConfig->idOknaVrata === $ov->id
                             );
                             if (!$libOknaVrata) {
                                 throw new \Exception(sprintf(
@@ -121,19 +133,25 @@ class Fasada
                                 ));
                             }
                             $oknaVrata = new ZunanjaOknaVrata(new OknaVrata($libOknaVrata), $oknaVrataConfig);
+                            if ($oknaVrata->povrsina <= 0 || $oknaVrata->stevilo < 1) {
+                                throw new \InvalidArgumentException('Odprtina zahteva pozitivno površino in število.');
+                            }
                             $this->oknaVrata[] = $oknaVrata;
                             $this->povrsina += $oknaVrata->povrsina * $oknaVrata->stevilo;
 
                             // določi netransparentni element v katerega je okno/vrata vgrajeno
                             if (isset($oknaVrataConfig->idElementaVgradnje)) {
-                                $konstrukcijaVgradnje = array_first_callback(
-                                    $this->konstrukcije,
-                                    fn($k) => $k->id == $oknaVrataConfig->idElementaVgradnje
+                                $id = $oknaVrataConfig->idElementaVgradnje;
+                                $nosilec = $nosilci[$id] ?? throw new \InvalidArgumentException(
+                                    "Neznan idElementaVgradnje $id."
                                 );
-                                if ($konstrukcijaVgradnje) {
-                                    $konstrukcijaVgradnje->povrsina -= $oknaVrata->povrsina * $oknaVrata->stevilo;
-                                    $this->povrsina -= $oknaVrata->povrsina * $oknaVrata->stevilo;
+                                $odprtine = $oknaVrata->povrsina * $oknaVrata->stevilo;
+                                $neto = $nosilec->stevilo * $nosilec->povrsina - $odprtine;
+                                if ($neto < -1e-9) {
+                                    throw new \InvalidArgumentException("Odprtine presegajo površino nosilca $id.");
                                 }
+                                $nosilec->povrsina = max(0, $neto) / $nosilec->stevilo;
+                                $this->povrsina -= $odprtine;
                             }
                         }
                     }
@@ -143,7 +161,7 @@ class Fasada
                         foreach ($config->maliElementi as $maliElementConfig) {
                             $libMaliElement = array_first_callback(
                                 $this->konstrukcijeLib->maliElementi,
-                                fn($ml) => $maliElementConfig->idMaliElement == $ml->id
+                                fn($ml) => $maliElementConfig->idMaliElement === $ml->id
                             );
                             if (!$libMaliElement) {
                                 throw new \Exception(sprintf(
@@ -169,6 +187,7 @@ class Fasada
                             null :
                             VisinaLinijePogleda::from($config->visinaLinijePogleda);
                     break;
+                case 'povrsina':
                 case 'model':
                     // model določa prostor (možnost 'model'), ne fasada
                     break;
@@ -195,100 +214,66 @@ class Fasada
      */
     public function analiza()
     {
+        $povrsina = 0.0;
+        foreach (array_merge($this->konstrukcije, $this->oknaVrata) as $element) {
+            if ($element->stevilo < 1 || $element->povrsina < 0 || !is_finite($element->povrsina)) {
+                throw new \InvalidArgumentException('Neveljavna površina ali število elementov fasade.');
+            }
+            $povrsina += $element->povrsina * $element->stevilo;
+        }
+        if ($povrsina <= 0 || !is_finite($povrsina) || abs($povrsina - $this->povrsina) > 1e-8 * $povrsina) {
+            throw new \InvalidArgumentException('Vsota neto površin mora ustrezati pozitivni površini fasade.');
+        }
         if ($this->model == self::MODEL_PODROBEN) {
             $this->analizaPodrobna();
 
             return;
         }
 
-        $this->Rw = 0;
-        $sumTau = 0;
-        $sumTauArr = [];
-
-        foreach ($this->konstrukcije as $zunanjaKonstrukcija) {
-            $zunanjaKonstrukcija->analiza();
-
-            array_walk($zunanjaKonstrukcija->R, function ($R, $fq) use ($zunanjaKonstrukcija, &$sumTauArr) {
-                // spekter konstrukcije je lahko širši (50 Hz do 5000 Hz); okna in mali elementi imajo
-                // le terce vrednotenja, zato se fasada sešteva samo na teh
-                if (!in_array($fq, Calc::FREKVENCE_TERCE)) {
-                    return;
-                }
-
-                $R_c = $R + ($this->vplivPrometa ? $zunanjaKonstrukcija->Ctr : $zunanjaKonstrukcija->C);
-                //$R_c = $R;
-                if (!isset($sumTauArr[$fq])) {
-                    $sumTauArr[$fq] = 0;
-                }
-                // delez elementa v skupni povrsini fasade je (S * stevilo) / Sf;
-                // "stevilo" je ze zajeto v tem delezu in se ne sme upostevati se enkrat
-                $sumTauArr[$fq] += $zunanjaKonstrukcija->povrsina *
-                    $zunanjaKonstrukcija->stevilo / $this->povrsina *
-                    pow(10, -$R_c / 10);
-            });
-
-            //$Rw = $zunanjaKonstrukcija->Rw + ($this->vplivPrometa ? $zunanjaKonstrukcija->Ctr : $zunanjaKonstrukcija->C);
-            //$sumTau += $zunanjaKonstrukcija->povrsina *
-            //    $zunanjaKonstrukcija->stevilo / $this->povrsina * pow(10, -$Rw / 10) *
-            //    $zunanjaKonstrukcija->stevilo;
+        // V poenostavljenem modelu vsi elementi prispevajo svojo enoštevilčno vrednost.
+        $sumTau = 0.0;
+        foreach (array_merge($this->konstrukcije, $this->oknaVrata, $this->maliElementi) as $element) {
+            $element->analiza();
+            $sumTau += self::prispevek($element, $this->povrsina, $this->vplivPrometa);
         }
 
-        foreach ($this->oknaVrata as $oknaVrata) {
-            $oknaVrata->analiza();
-
-            array_walk($oknaVrata->R, function ($R, $fq) use ($oknaVrata, &$sumTauArr) {
-
-                $R_c = $R + ($this->vplivPrometa ? $oknaVrata->Ctr : $oknaVrata->C);
-                //$R_c = $R;
-                if (!isset($sumTauArr[$fq])) {
-                    $sumTauArr[$fq] = 0;
-                }
-                // delez elementa v skupni povrsini fasade je (S * stevilo) / Sf;
-                // "stevilo" je ze zajeto v tem delezu in se ne sme upostevati se enkrat
-                $sumTauArr[$fq] += $oknaVrata->povrsina *
-                    $oknaVrata->stevilo / $this->povrsina *
-                    pow(10, -$R_c / 10);
-            });
-
-            //$Rw = $oknaVrata->Rw + ($this->vplivPrometa ? $oknaVrata->Ctr : $oknaVrata->C);
-            //$sumTau += $oknaVrata->povrsina * $oknaVrata->stevilo / $this->povrsina * pow(10, -$Rw / 10) *
-            //    $oknaVrata->stevilo;
-        }
-
-        foreach ($this->maliElementi as $maliElement) {
-            $maliElement->analiza();
-
-            array_walk($maliElement->R, function ($R, $fq) use ($maliElement, &$sumTauArr) {
-
-                $R_c = $R + ($this->vplivPrometa ? $maliElement->Ctr : $maliElement->C);
-                //$R_c = $R;
-                if (!isset($sumTauArr[$fq])) {
-                    $sumTauArr[$fq] = 0;
-                }
-                $sumTauArr[$fq] += 10 / $this->povrsina *
-                    pow(10, -$R_c / 10) * $maliElement->stevilo;
-            });
-
-            //$Rw = $maliElement->Rw + ($this->vplivPrometa ? $maliElement->Ctr : $maliElement->C);
-            //$sumTau += 10 / $this->povrsina * pow(10, -$Rw / 10) * $maliElement->stevilo;
-        }
-
-        $this->deltaL_fasada = $this->deltaL_fasada ?? $this->oblikaFasade->faktorOblike(
+        $this->deltaL_fasada ??= $this->oblikaFasade->faktorOblike(
             $this->koeficientStropa ?? null,
             $this->visinaLinijePogleda ?? null
         );
+        $this->Rw = -10 * log10($sumTau) + $this->deltaL_fasada;
+        $this->R = [500 => $this->Rw];
+    }
 
-        $this->R = array_map(fn($sumTauFq) => -10 * log10($sumTauFq) + $this->deltaL_fasada, $sumTauArr);
+    /**
+     * Skupni delež vseh kosov. Za male elemente je referenčna površina 10 m².
+     *
+     * @param object $element Element ali njegov izvoz
+     * @phpstan-param \App\Calc\Hrup\ZunanjiHrup\ZunanjaKonstrukcija|\App\Calc\Hrup\ZunanjiHrup\ZunanjaOknaVrata|\App\Calc\Hrup\ZunanjiHrup\ZunanjiMaliElement|\stdClass $element
+     * @param float $povrsina Površina fasade
+     * @return float
+     */
+    public static function delez(object $element, float $povrsina): float
+    {
+        $mera = $element->povrsina ?? 10;
 
-        $this->Rw = Calc::Rw($this->R);
+        return $mera * $element->stevilo / $povrsina;
+    }
 
-        /*$this->Rw = -10 * log10($sumTau);
-        $this->deltaL_fasada = $this->deltaL_fasada ?? $this->oblikaFasade->faktorOblike(
-            $this->koeficientStropa ?? null,
-            $this->visinaLinijePogleda ?? null
-        );
+    /**
+     * Prispevek elementa k vsoti faktorjev prenosa pri poenostavljenem izračunu.
+     *
+     * @param object $element Element ali njegov izvoz
+     * @phpstan-param \App\Calc\Hrup\ZunanjiHrup\ZunanjaKonstrukcija|\App\Calc\Hrup\ZunanjiHrup\ZunanjaOknaVrata|\App\Calc\Hrup\ZunanjiHrup\ZunanjiMaliElement|\stdClass $element
+     * @param float $povrsina Površina fasade
+     * @param bool $promet Uporabi Ctr za promet
+     * @return float
+     */
+    public static function prispevek(object $element, float $povrsina, bool $promet): float
+    {
+        $R = $element->Rw + ($promet ? $element->Ctr : $element->C);
 
-        $this->Rw = $this->Rw + $this->deltaL_fasada;*/
+        return self::delez($element, $povrsina) * pow(10, -$R / 10);
     }
 
     /**
@@ -320,7 +305,7 @@ class Fasada
             $zunanjaKonstrukcija->analiza();
             $pristej(
                 $zunanjaKonstrukcija->R,
-                $zunanjaKonstrukcija->povrsina * $zunanjaKonstrukcija->stevilo / $this->povrsina,
+                self::delez($zunanjaKonstrukcija, $this->povrsina),
                 $zunanjaKonstrukcija->idKonstrukcije
             );
         }
@@ -328,7 +313,7 @@ class Fasada
             $oknaVrata->analiza();
             $pristej(
                 $oknaVrata->R,
-                $oknaVrata->povrsina * $oknaVrata->stevilo / $this->povrsina,
+                self::delez($oknaVrata, $this->povrsina),
                 (string)($oknaVrata->idOknaVrata ?? '')
             );
         }
@@ -336,7 +321,7 @@ class Fasada
             $maliElement->analiza();
             $pristej(
                 $maliElement->R,
-                10 / $this->povrsina * $maliElement->stevilo,
+                self::delez($maliElement, $this->povrsina),
                 (string)($maliElement->idMaliElement ?? '')
             );
         }

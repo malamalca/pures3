@@ -3,7 +3,10 @@ declare(strict_types=1);
 
 namespace App\Test\Pures;
 
+use App\Core\Log;
 use App\Lib\CalcKonstrukcije;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 
 final class TipskoOknoTest extends TestCase
@@ -86,8 +89,17 @@ final class TipskoOknoTest extends TestCase
         }
         EOT;
 
-        $result = CalcKonstrukcije::transparentne(json_decode($konstrukcijaJson), new \stdClass());
+        $logger = Log::getLogger();
+        $handler = new TestHandler(Logger::WARNING, false);
+        $logger->pushHandler($handler);
+        try {
+            $result = CalcKonstrukcije::transparentne(json_decode($konstrukcijaJson), new \stdClass());
+        } finally {
+            $logger->popHandler();
+        }
 
+        $this->assertCount(1, $handler->getRecords());
+        $this->assertTrue($handler->hasWarningThatContains('"O3" nima podane širine okvirja'));
         $this->assertObjectNotHasProperty('Uw_tip', $result);
     }
 }

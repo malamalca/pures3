@@ -1,4 +1,5 @@
 <?php
+    use App\Calc\GF\Stavbe\MerilaStavbe;
     use App\Core\App;
 ?>
 <p class="actions">
@@ -239,36 +240,38 @@
         <td class="w-60" colspan="2">Energetska cona oziroma stavba</td>
         <td class="w-10 center">XH'tr<br />(-)</td>
         <td class="w-10 center">H'tr<br />(W/(m²K))</td>
-        <td class="w-10 center">H'tr,dov<br />(W/(m²K))</td>
+        <td class="w-10 center">XH'tr × H'tr,dov<br />(W/(m²K))</td>
         <td class="w-10 center">Ustreza</td>
     </tr>
 
+    <?php $transmisija = MerilaStavbe::transmisija($stavba, $stavba->X_Htr); ?>
     <tr>
         <td class="w-5 center"></td>
         <td class="w-55">STAVBA</td>
         <td class="w-10 center"><?= $this->numFormat($stavba->X_Htr)  ?></td>
         <td class="w-10 center"><?= $this->numFormat($stavba->specKoeficientTransmisijskihIzgub, 3) ?></td>
-        <td class="w-10 center"><?= $this->numFormat($stavba->dovoljenSpecKoeficientTransmisijskihIzgub, 3) ?></td>
+        <td class="w-10 center"><?= $this->numFormat($transmisija->meja, 3) ?></td>
         <td class="w-10 center">
             <span>
-            <b class="<?= $stavba->specKoeficientTransmisijskihIzgub < $stavba->dovoljenSpecKoeficientTransmisijskihIzgub ? 'green' : 'red' ?>">
-            <?= $stavba->specKoeficientTransmisijskihIzgub < $stavba->dovoljenSpecKoeficientTransmisijskihIzgub ? '&#10003;' : '&#10006;' ?>
+            <b class="<?= $transmisija->ustreza ? 'green' : 'red' ?>">
+            <?= $transmisija->ustreza ? '&#10003;' : '&#10006;' ?>
             </b></span>
         </td>
     </tr>
     <?php
         foreach ($cone as $i => $cona) {
+            $transmisija = MerilaStavbe::transmisija($cona, $stavba->X_Htr);
     ?>
     <tr>
         <td class="w-5 center"><?= $i+1 ?></td>
         <td class="w-55">→ <?= h($cona->naziv) ?></td>
         <td class="w-10 center"><?= $this->numFormat($stavba->X_Htr)  ?></td>
         <td class="w-10 center"><?= $this->numFormat($cona->specKoeficientTransmisijskihIzgub, 3) ?></td>
-        <td class="w-10 center"><?= $this->numFormat($cona->dovoljenSpecKoeficientTransmisijskihIzgub, 3) ?></td>
+        <td class="w-10 center"><?= $this->numFormat($transmisija->meja, 3) ?></td>
         <td class="w-10 center">
             <span>
-            <b class="<?= $cona->specKoeficientTransmisijskihIzgub < $cona->dovoljenSpecKoeficientTransmisijskihIzgub ? 'green' : 'red' ?>">
-            <?= $cona->specKoeficientTransmisijskihIzgub < $cona->dovoljenSpecKoeficientTransmisijskihIzgub ? '&#10003;' : '&#10006;' ?>
+            <b class="<?= $transmisija->ustreza ? 'green' : 'red' ?>">
+            <?= $transmisija->ustreza ? '&#10003;' : '&#10006;' ?>
             </b></span>
         </td>
     </tr>

@@ -39,7 +39,7 @@
     "scripts": {
         "cs-check": "phpcs --colors -p -s",
         "cs-fix": "phpcbf --colors",
-        "stan": "phpstan analyse src/",
+        "stan": "phpstan analyse --memory-limit=512M src/",
         "test": "phpunit --colors=always",
         "psalm": "psalm",
         "check": [

@@ -8,12 +8,18 @@
     use App\Calc\GF\Cone\Izbire\VrstaLegeStavbe;
 
     $this->layout = false;
+    if ($stavba->vrsta === 'nezahtevna') {
+        header('Content-Type: text/plain; charset=UTF-8');
+        echo 'Za energetsko nezahtevne stavbe izvoz EI ni na voljo.';
+
+        return;
+    }
     header('Content-Type: text/xml');
 ?>
 <?xml version="1.0" encoding="utf-8"?>
 <reiXmlPrenos>
     <program>drugo</program>
-    <nazivStavbe><![CDATA[<?= h($stavba->naziv) ?>]]></nazivStavbe>
+    <nazivStavbe><?= htmlspecialchars($stavba->naziv, ENT_XML1 | ENT_QUOTES, 'UTF-8') ?></nazivStavbe>
     <LokacijaX><?= $stavba->koordinate->X ?></LokacijaX>
     <LokacijaY><?= $stavba->koordinate->Y ?></LokacijaY>
     <VrstaStavbe><?= VrstaZahtevnosti::from($stavba->vrsta)->sifraEI() ?></VrstaStavbe>
@@ -21,7 +27,6 @@
     <JavnaStavba><?= $stavba->javna ? 'true' : 'false' ?></JavnaStavba>
     <QNH><?= $this->numFormat($stavba->skupnaEnergijaOgrevanje, 0) ?></QNH>
     <QNC><?= $this->numFormat($stavba->skupnaEnergijaHlajenje, 0) ?></QNC>
-    <RefKlima><?= $this->numFormat($stavba->skupnaEnergijaOgrevanje, 0) ?></RefKlima>
     <NetoPovrsina><?= $this->numFormat($stavba->ogrevanaPovrsina, 0) ?></NetoPovrsina>
     <BrutoVolumen><?= $this->numFormat($stavba->brutoProstornina, 0) ?></BrutoVolumen>
     <A><?= $this->numFormat($stavba->povrsinaOvoja, 0) ?></A>
@@ -29,7 +34,9 @@
     <f0><?= $this->numFormat($stavba->faktorOblike, 1, '.') ?></f0>
     <z><?= $this->numFormat($stavba->razmerjeTranspCelota, 3, '.') ?></z>
     <TP><?= $this->numFormat($okolje->temperaturniPrimanjkljaj, 0) ?></TP>
-    <Qfaux>1</Qfaux>
+<?php if (isset($stavba->pomoznaElektrikaOHT)) { ?>
+    <Qfaux><?= $this->numFormat($stavba->pomoznaElektrikaOHT, 1, '.') ?></Qfaux>
+<?php } ?>
     <QfhEnergenti>
     <?php
         if (!empty($stavba->energijaTSSPoEnergentih->ogrevanje)) {

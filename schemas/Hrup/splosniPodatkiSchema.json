@@ -25,7 +25,17 @@
         },
         "zunanjiHrup": {
             "type": "object",
+            "required": ["kazalciHrupa"],
+            "oneOf": [
+                {"properties": {"kazalciHrupa": {"enum": ["obmocje"]}}, "required": ["obmocje"]},
+                {"properties": {"kazalciHrupa": {"enum": ["lastni"]}}, "required": ["vrednostiHrupa"]}
+            ],
             "properties": {
+                "vrednostiHrupa": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": {"type": "number"}
+                },
                 "kazalciHrupa": {"enum": ["obmocje", "lastni"]},
                 "obmocje": {"enum": ["I", "II", "III", "IV"]}
             }

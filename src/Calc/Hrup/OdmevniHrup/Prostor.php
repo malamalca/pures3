@@ -210,10 +210,11 @@ class Prostor
      */
     private function izracunStanja(array $pokritePovrsine, bool $zAbsorberji = false): \stdClass
     {
-        $v = $this->prostornina;
+        $izpodriv = 0.0;
         foreach (array_merge($this->posamezniElementi, $this->povrsinskoPohistvo) as $element) {
-            $v -= ($element->prostornina ?? 0) * $element->stevilo;
+            $izpodriv += ($element->prostornina ?? 0) * $element->stevilo;
         }
+        $v = $this->prostornina - $izpodriv;
         if ($v <= 0) {
             throw new \InvalidArgumentException('Pohištvo in osebe izpodrinejo celotno prostornino prostora.');
         }
@@ -222,7 +223,7 @@ class Prostor
             'prostorninaZraka' => $v, 'povrsinaMejnihElementov' => $s, 'elementi' => [],
             'absorpcijskaPovrsina' => [], 'absorpcijaZraka' => [], 'alfa' => [],
             'sabine' => [], 'eyring' => [], 'en12354' => [], 'odmevniCas' => [], 'metoda' => [],
-            'delezProstorninePredmetov' => 1 - $v / $this->prostornina,
+            'delezProstorninePredmetov' => $izpodriv / $this->prostornina,
             'modelUporaben' => true, 'opombe' => [],
         ];
         foreach (self::FREKVENCE as $frekvenca) {
@@ -275,7 +276,7 @@ class Prostor
             $stanje->d2 = (new ModelD2())->izracun($this, $stanje, $zAbsorberji);
             $stanje->odmevniCas = $stanje->d2->odmevniCas;
         }
-        if ($stanje->delezProstorninePredmetov >= 0.2) {
+        if ($stanje->delezProstorninePredmetov >= 0.2 - 1e-12) {
             $stanje->modelUporaben = false;
             $stanje->opombe[] = 'Prostorninski delež predmetov je vsaj 0,2; potrebna je obravnava po dodatku D.3.';
         }

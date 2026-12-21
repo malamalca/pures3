@@ -211,4 +211,24 @@ class FotonapetostniSistem
         $this->oddanaEnergijaPoEnergentih[TSSVrstaEnergenta::Elektrika->value] =
             array_sum($this->oddanaElektricnaEnergija);
     }
+
+    /**
+     * Potrebna električna energija, ki ostane za naslednji fotonapetostni sistem (kWh)
+     *
+     * Od mesečne potrebne energije se odšteje v stavbi porabljena energija sistema; vrednost ne more
+     * biti negativna.
+     *
+     * @param array $potrebnaEnergija Mesečna potrebna električna energija stavbe
+     * @param array $porabljenaEnergija Mesečna v stavbi porabljena energija fotonapetostnega sistema
+     * @return array
+     */
+    public static function preostalaPotrebnaEnergija(array $potrebnaEnergija, array $porabljenaEnergija): array
+    {
+        $preostala = [];
+        foreach ($potrebnaEnergija as $mesec => $energija) {
+            $preostala[$mesec] = max(0.0, (float)$energija - (float)($porabljenaEnergija[$mesec] ?? 0));
+        }
+
+        return $preostala;
+    }
 }

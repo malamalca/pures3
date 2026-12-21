@@ -16,6 +16,9 @@ use App\Lib\EvalMath;
 
 class Cona
 {
+    // Privzeta referenčna izmenjava [1/h] za bilanco cone in projektni pretok referenčnega TSS.
+    public const REFERENCNA_IZMENJAVA_ZRAKA = 0.5;
+
     /**
      * Razredi specifične toplotne kapacitete cone C [J/(m²K)] (enum v coneSchema.json)
      */
@@ -169,11 +172,11 @@ class Cona
             $config->toplotnaKapaciteta = 260000;
             $config->deltaPsi = 0;
 
-            $prezracevanje = $config->prezracevanje ?? new \stdClass();
+            $prezracevanje = new \stdClass();
             $prezracevanje->vrsta = 'rekuperacija';
             $prezracevanje->regulacija = 'brez';
             $prezracevanje->izkoristek = 0.65;
-            $prezracevanje->izmenjava = 0.5;
+            $prezracevanje->izmenjava = self::REFERENCNA_IZMENJAVA_ZRAKA;
             $config->prezracevanje = $prezracevanje;
 
             $razsvetljava = $config->razsvetljava ?? new \stdClass();
@@ -318,7 +321,14 @@ class Cona
 
                             // če se okno vgrajuje v NT element, odštejem površino okna
                             if (!empty($elementVgradnje)) {
-                                $elementVgradnje->povrsina -= $tKons->povrsina * $tKons->stevilo;
+                                $neto = $elementVgradnje->povrsina * $elementVgradnje->stevilo
+                                    - $tKons->povrsina * $tKons->stevilo;
+                                if ($neto < -1e-9) {
+                                    throw new \DomainException(
+                                        "Odprtine presegajo površino elementa $elementVgradnje->id."
+                                    );
+                                }
+                                $elementVgradnje->povrsina = max(0, $neto) / $elementVgradnje->stevilo;
                             }
                         }
                     }
@@ -502,45 +512,39 @@ class Cona
     }
 
     /**
-     * Izračun ventilacijskih izgub za cono
+     * Določi pretoka zraka za toplotno in vlažnostno bilanco.
      *
      * @return void
      */
-    public function izracunVentilacijskihIzgub()
+    private function dolociPretokaZraka(): void
     {
-        // poračun ventilacijskih izgub
+        $pretok = $this->prezracevanje->volumenDovedenegaZraka ?? null;
+        $faktor = 1;
+        $this->volumenZrakaPoTsg = false;
+        if ($pretok === null && isset($this->prezracevanje->izmenjava)) {
+            $pretok = $this->prezracevanje->izmenjava;
+            $faktor = $this->netoProstornina;
+        }
+        if ($pretok === null) {
+            $pretok = $this->klasifikacijaCone->kolicinaSvezegaZrakaZaPrezracevanje($this);
+            $this->volumenZrakaPoTsg = true;
+        }
+        $this->volumenZrakaOgrevanje = $faktor * ($pretok instanceof \stdClass ? $pretok->ogrevanje : $pretok);
+        $this->volumenZrakaHlajenje = $faktor * ($pretok instanceof \stdClass ? $pretok->hlajenje : $pretok);
+    }
+
+    /**
+     * Izračuna ventilacijske izgube pri ogrevanju in hlajenju.
+     *
+     * @return void
+     */
+    public function izracunVentilacijskihIzgub(): void
+    {
         $faktorLokacije = $this->infiltracija->lega->koeficientVplivaVetra($this->infiltracija->zavetrovanost);
 
-        if (
-            !isset($this->prezracevanje->volumenDovedenegaZraka) &&
-            !isset($this->prezracevanje->izmenjava)
-        ) {
-            $volumenZrakaOgrevanje = $this->klasifikacijaCone->kolicinaSvezegaZrakaZaPrezracevanje($this);
-            $volumenZrakaHlajenje = $this->klasifikacijaCone->kolicinaSvezegaZrakaZaPrezracevanje($this);
-            $this->volumenZrakaPoTsg = true;
-        } else {
-            if (isset($this->prezracevanje->volumenDovedenegaZraka)) {
-                if (is_float($this->prezracevanje->volumenDovedenegaZraka)) {
-                    $volumenZrakaOgrevanje = $this->prezracevanje->volumenDovedenegaZraka;
-                    $volumenZrakaHlajenje = $this->prezracevanje->volumenDovedenegaZraka;
-                } else {
-                    $volumenZrakaOgrevanje = $this->prezracevanje->volumenDovedenegaZraka->ogrevanje;
-                    $volumenZrakaHlajenje = $this->prezracevanje->volumenDovedenegaZraka->hlajenje;
-                }
-            } else {
-                // if (isset($this->prezracevanje->izmenjava))
-                if (is_float($this->prezracevanje->izmenjava)) {
-                    $volumenZrakaOgrevanje = $this->netoProstornina * $this->prezracevanje->izmenjava;
-                    $volumenZrakaHlajenje = $this->netoProstornina * $this->prezracevanje->izmenjava;
-                } else {
-                    $volumenZrakaOgrevanje = $this->netoProstornina * $this->prezracevanje->izmenjava->ogrevanje;
-                    $volumenZrakaHlajenje = $this->netoProstornina * $this->prezracevanje->izmenjava->hlajenje;
-                }
-            }
-        }
-
-        $this->volumenZrakaOgrevanje = $volumenZrakaOgrevanje ?? 0;
-        $this->volumenZrakaHlajenje = $volumenZrakaHlajenje ?? 0;
+        $this->dolociPretokaZraka();
+        $volumenZrakaOgrevanje = $this->volumenZrakaOgrevanje;
+        $volumenZrakaHlajenje = $this->volumenZrakaHlajenje;
 
         switch ($this->prezracevanje->vrsta) {
             case 'naravno':
@@ -775,6 +779,7 @@ class Cona
             $this->skupnaEnergijaNavlazevanje = 0;
             $this->skupnaEnergijaRazvlazevanje = 0;
         } else {
+            $this->dolociPretokaZraka();
             $uparjalnaToplota = 2466;
 
             $this->uravnavanjeVlage->vlaznostZrakaNavlazevanje =
@@ -823,10 +828,10 @@ class Cona
 
                 // m_h2o,HU,m
                 $potrebnaMesecnaKolicinaVodeOgrevanje =
-                    0.001 * 1.25 * $this->prezracevanje->volumenDovedenegaZraka->ogrevanje *
+                    0.001 * 1.25 * $this->volumenZrakaOgrevanje *
                     ($minNotranjaVlaznostOgrevanje - $absZunanjaVlaznost) * 24 * $stDni;
                 $potrebnaMesecnaKolicinaVodeHlajenje =
-                    0.001 * 1.25 * $this->prezracevanje->volumenDovedenegaZraka->hlajenje *
+                    0.001 * 1.25 * $this->volumenZrakaHlajenje *
                     ($absZunanjaVlaznost - $minNotranjaVlaznostHlajenje) * 24 * $stDni;
 
                 // G_h2o,m

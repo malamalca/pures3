@@ -20,7 +20,7 @@ class IzracunZunanjegaHrupa extends Command
         parent::run();
 
         /** @var \stdClass $splosniPodatki */
-        $splosniPodatki = App::loadProjectData('Hrup', $projectId, 'splosniPodatki');
+        $splosniPodatki = App::loadProjectData('Hrup', $projectId, 'splosniPodatki') ?? new \stdClass();
         if (!$this->validateSchema(json: $splosniPodatki, schema: 'splosniPodatki', area: 'Hrup')) {
             return;
         }
@@ -30,25 +30,23 @@ class IzracunZunanjegaHrupa extends Command
         $maliElementi = App::loadProjectCalculation('Hrup', $projectId, 'elementi' . DS . 'maliElementi');
 
         /** @var array $prostoriIn */
-        $prostoriIn = App::loadProjectData('Hrup', $projectId, 'zunanjiHrup');
-        if ($prostoriIn) {
-            if (!$this->validateSchema(json: $prostoriIn, schema: 'zunanjiHrup', area: 'Hrup')) {
-                return;
-            }
-
-            $elementi = new \stdClass();
-            $elementi->konstrukcije = $konstrukcije;
-            $elementi->oknaVrata = $oknaVrata;
-            $elementi->maliElementi = $maliElementi;
-
-            $prostoriOut = [];
-            foreach ($prostoriIn as $prostorConfig) {
-                $prostor = new Prostor($elementi, $prostorConfig);
-                $prostor->analiza($splosniPodatki);
-                $prostoriOut[] = $prostor->export();
-            }
-
-            App::saveProjectCalculation('Hrup', $projectId, 'zunanjiHrup', $prostoriOut);
+        $prostoriIn = App::loadProjectData('Hrup', $projectId, 'zunanjiHrup') ?? [];
+        if (!$this->validateSchema(json: $prostoriIn, schema: 'zunanjiHrup', area: 'Hrup')) {
+            return;
         }
+
+        $elementi = new \stdClass();
+        $elementi->konstrukcije = $konstrukcije ?? [];
+        $elementi->oknaVrata = $oknaVrata ?? [];
+        $elementi->maliElementi = $maliElementi ?? [];
+
+        $prostoriOut = [];
+        foreach ($prostoriIn as $prostorConfig) {
+            $prostor = new Prostor($elementi, $prostorConfig);
+            $prostor->analiza($splosniPodatki);
+            $prostoriOut[] = $prostor->export();
+        }
+
+        App::saveProjectCalculation('Hrup', $projectId, 'zunanjiHrup', $prostoriOut);
     }
 }

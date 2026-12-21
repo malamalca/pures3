@@ -84,7 +84,12 @@ class ZunanjiMaliElement
      */
     public function analiza()
     {
-        if (!empty($this->dolzina)) {
+        if ($this->stevilo < 1 || (isset($this->dolzina) && $this->dolzina <= 0)) {
+            throw new \InvalidArgumentException("Neveljavna dolžina ali število elementov $this->idMaliElement.");
+        }
+        $this->Rw = $this->maliElement->Rw;
+        $this->R = $this->maliElement->R;
+        if (isset($this->dolzina)) {
             $this->Rw += round(-10 * log10($this->dolzina), 0);
             array_walk($this->R, function ($R, $fq) {
                 $this->R[$fq] += round(-10 * log10($this->dolzina), 0);

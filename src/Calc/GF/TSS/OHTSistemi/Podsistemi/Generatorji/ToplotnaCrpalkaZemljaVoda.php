@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji;
 
+use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izracuni\KorekcijaCOPPrenosnikaTrait;
 use App\Calc\GF\TSS\TSSPorociloNiz;
 use App\Calc\GF\TSS\TSSPorociloPodatek;
 use App\Lib\Calc;

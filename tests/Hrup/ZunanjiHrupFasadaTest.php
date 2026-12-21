@@ -178,7 +178,7 @@ class ZunanjiHrupFasadaTest extends TestCase
 
     /**
      * Stena s spektrom 50 Hz do 5000 Hz (zahteven izračun iz materiala) in okno z [500 => Rw]:
-     * fasada se sešteva le na tercah vrednotenja 100 Hz do 3150 Hz, rezultat je enak kot
+     * poenostavljen model upošteva okno in steno po enoštevilčnih vrednostih. Rezultat je enak kot
      * pri steni, podani samo s temi 16 tercami.
      *
      * @return void
@@ -198,7 +198,10 @@ class ZunanjiHrupFasadaTest extends TestCase
             'R' => Calc::terceVrednotenja($Rstene)];
         $ozka = $this->fasadaZSteno($terce);
 
-        $this->assertSame(Calc::FREKVENCE_TERCE, array_keys($siroka->R));
+        $zid = $siroka->konstrukcije[0];
+        $tau = 6 / 8 * pow(10, -($zid->Rw + $zid->Ctr) / 10) + 2 / 8 * pow(10, -(33 - 4) / 10);
+        $this->assertEqualsWithDelta(-10 * log10($tau), $siroka->Rw, 1e-9);
+        $this->assertSame([500], array_keys($siroka->R));
         $this->assertEquals($ozka->R, $siroka->R);
         $this->assertEquals($ozka->Rw, $siroka->Rw);
         $this->assertGreaterThan(0, $siroka->Rw);

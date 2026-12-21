@@ -3,7 +3,7 @@
     "type": "array",
     "items": {
         "type": "object",
-        "required": ["id", "naziv", "prostornina", "odmevniCas", "Lzunaj", "Lmax"],
+        "required": ["id", "naziv", "prostornina", "odmevniCas", "Lzunaj", "Lmax", "fasade"],
         "properties": {
             "id": {"type": "string"},
             "naziv": {"type": "string"},
@@ -13,12 +13,13 @@
                     {"type": "string"}
                 ]
             },
-            "odmevniCas" : {"type": "number"},
+            "odmevniCas" : {"type": "number", "minimum": 0, "exclusiveMinimum": true},
             "Lzunaj" : {"type": "number"},
             "Lmax" : {"type": "number"},
             "model": {"enum": ["poenostavljen", "podroben"]},
             "fasade": {
                 "type": "array",
+                "minItems": 1,
                 "items": {
                     "type": "object",
                     "required": ["oblikaFasade"],
@@ -41,8 +42,9 @@
                                 "type": "object",
                                 "required": ["idKonstrukcije", "povrsina"],
                                 "properties": {
+                                    "id": {"type": "string", "minLength": 1},
                                     "idKonstrukcije": {"type": "string"},
-                                    "stevilo": {"type": "integer"},
+                                    "stevilo": {"type": "integer", "minimum": 1},
                                     "povrsina": {
                                         "oneOf": [
                                             {"type": "number"},
@@ -59,7 +61,8 @@
                                 "required": ["idOknaVrata", "povrsina"],
                                 "properties": {
                                     "idOknaVrata": {"type": "string"},
-                                    "stevilo": {"type": "integer"},
+                                    "idElementaVgradnje": {"type": "string", "minLength": 1},
+                                    "stevilo": {"type": "integer", "minimum": 1},
                                     "povrsina": {
                                         "oneOf": [
                                             {"type": "number"},

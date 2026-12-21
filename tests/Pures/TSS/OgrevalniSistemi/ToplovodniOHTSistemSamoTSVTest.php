@@ -6,7 +6,7 @@ namespace App\Test\Pures\TSS\OHTSistemi;
 use App\Calc\GF\TSS\OHTSistemi\ToplovodniOHTSistem;
 use PHPUnit\Framework\TestCase;
 
-final class ToplovodniOHTSistemSamoTSV extends TestCase
+final class ToplovodniOHTSistemSamoTSVTest extends TestCase
 {
     public function testElektricniGrelec(): void
     {
@@ -26,7 +26,7 @@ final class ToplovodniOHTSistemSamoTSV extends TestCase
             "energent": "elektrika",
             
             "tsv": {
-                "steviloIteracij": 1,
+                "steviloIteracij": 2,
                 "rezim": "55/45",
                 "generatorji": ["ElGrelec"],
                 "razvodi": ["TSV"],
@@ -71,22 +71,22 @@ final class ToplovodniOHTSistemSamoTSV extends TestCase
 
         $sistem->analiza($cona, $okolje);
 
-        $izgubeRazvoda = $sistem->razvodi[0]->toplotneIzgube;
+        $izgubeRazvoda = $sistem->razvodi[0]->toplotneIzgube['tsv'];
         $roundedResult = array_map(fn($el) => round($el, 2), $izgubeRazvoda);
         $expected = [457.26, 413.00, 457.26, 442.51, 457.26, 442.51, 457.26, 457.26, 442.51, 457.26, 442.51, 457.26];
         $this->assertEquals($expected, $roundedResult);
 
-        $potrebnaElektricnaEnergija = $sistem->razvodi[0]->potrebnaElektricnaEnergija;
+        $potrebnaElektricnaEnergija = $sistem->razvodi[0]->potrebnaElektricnaEnergija['tsv'];
         $roundedResult = array_map(fn($el) => round($el, 2), $potrebnaElektricnaEnergija);
         $expected = [6.99, 6.31, 6.99, 6.76, 6.99, 6.76, 6.99, 6.99, 6.76, 6.99, 6.76, 6.99];
         $this->assertEquals($expected, $roundedResult);
 
-        $vrnjenaElektricnaEnergijaAux = $sistem->razvodi[0]->vracljiveIzgubeAux;
+        $vrnjenaElektricnaEnergijaAux = $sistem->razvodi[0]->vracljiveIzgubeAux['tsv'];
         $roundedResult = array_map(fn($el) => round($el, 2), $vrnjenaElektricnaEnergijaAux);
         $expected = [1.75, 1.58, 1.75, 1.69, 1.75, 1.69, 1.75, 1.75, 1.69, 1.75, 1.69, 1.75];
         $this->assertEquals($expected, $roundedResult);
 
-        $izgubeHranilnika = $sistem->hranilniki[0]->toplotneIzgube;
+        $izgubeHranilnika = $sistem->hranilniki[0]->toplotneIzgube['tsv'];
         $roundedResult = array_map(fn($el) => round($el, 2), $izgubeHranilnika);
         $expected = [44.95, 40.60, 44.95, 43.50, 44.95, 43.50, 44.95, 44.95, 43.50, 44.95, 43.50, 44.95];
         $this->assertEquals($expected, $roundedResult);
@@ -125,7 +125,7 @@ final class ToplovodniOHTSistemSamoTSV extends TestCase
             "energent": "elektrika",
             
             "tsv": {
-                "steviloIteracij": 1,
+                "steviloIteracij": 2,
                 "rezim": "55/45",
                 "generatorji": ["TC"],
                 "razvodi": ["TSV"],
@@ -173,27 +173,27 @@ final class ToplovodniOHTSistemSamoTSV extends TestCase
 
         $sistem->analiza($cona, $okolje);
 
-        $izgubeRazvoda = $sistem->razvodi[0]->toplotneIzgube;
+        $izgubeRazvoda = $sistem->razvodi[0]->toplotneIzgube['tsv'];
         $roundedResult = array_map(fn($el) => round($el, 2), $izgubeRazvoda);
         $expected = [457.26, 413.00, 457.26, 442.51, 457.26, 442.51, 457.26, 457.26, 442.51, 457.26, 442.51, 457.26];
         $this->assertEquals($expected, $roundedResult);
 
-        $potrebnaElektricnaEnergija = $sistem->razvodi[0]->potrebnaElektricnaEnergija;
+        $potrebnaElektricnaEnergija = $sistem->razvodi[0]->potrebnaElektricnaEnergija['tsv'];
         $roundedResult = array_map(fn($el) => round($el, 2), $potrebnaElektricnaEnergija);
         $expected = [6.99, 6.31, 6.99, 6.76, 6.99, 6.76, 6.99, 6.99, 6.76, 6.99, 6.76, 6.99];
         $this->assertEquals($expected, $roundedResult);
 
-        $izgubeHranilnika = $sistem->hranilniki[0]->toplotneIzgube;
+        $izgubeHranilnika = $sistem->hranilniki[0]->toplotneIzgube['tsv'];
         $roundedResult = array_map(fn($el) => round($el, 2), $izgubeHranilnika);
         $expected = [54.67, 49.38, 54.67, 52.90, 54.67, 52.90, 54.67, 54.67, 52.90, 54.67, 52.90, 54.67];
         $this->assertEquals($expected, $roundedResult);
 
-        $potrebnaEnergija = $sistem->generatorji[0]->potrebnaElektricnaEnergija['tsv'];
+        $potrebnaEnergija = $sistem->generatorji[0]->E_tc['tsv'];
         $roundedResult = array_map(fn($el) => round($el, 2), $potrebnaEnergija);
         $expected = [331.35, 276.60, 299.86, 263.28, 246.00, 217.19, 216.30, 220.20, 231.14, 271.48, 291.78, 327.07];
         $this->assertEquals($expected, $roundedResult);
 
-        $potrebnaElektricnaEnergija = $sistem->generatorji[0]->potrebnaElektricnaEnergija;
+        $potrebnaElektricnaEnergija = $sistem->generatorji[0]->potrebnaElektricnaEnergija['tsv'];
         $roundedResult = array_map(fn($el) => round($el, 2), $potrebnaElektricnaEnergija);
         $expected = [1.62, 1.30, 1.40, 1.19, 1.11, 1.00, 1.01, 1.02, 1.05, 1.23, 1.36, 1.59];
         $this->assertEquals($expected, $roundedResult);
@@ -274,6 +274,7 @@ final class ToplovodniOHTSistemSamoTSV extends TestCase
                 {
                     "vrsta": "solar",
                     "id": "Solar",
+                    "crpalka": {},
                     "idGeneratorja": "SSE"
                 }
             ],
@@ -321,8 +322,8 @@ final class ToplovodniOHTSistemSamoTSV extends TestCase
         $expected = [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00];
         $this->assertEquals($expected, $roundedResult);
 
-        $potrebnaElektricnaEnergija = $sistem->razvodi[1]->potrebnaElektricnaEnergija['tsv'];
-        $roundedResult = array_map(fn($el) => round($el, 2), $potrebnaElektricnaEnergija);
+        $vracljiveIzgube = $sistem->razvodi[1]->vracljiveIzgube['tsv'];
+        $roundedResult = array_map(fn($el) => round($el, 2), $vracljiveIzgube);
         $expected = [0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00];
         $this->assertEquals($expected, $roundedResult);
 
@@ -404,30 +405,17 @@ final class ToplovodniOHTSistemSamoTSV extends TestCase
         $expected = [0.64, 0.41, 0.31, 0.18, 0.10, 0.07, 0.03, 0.06, 0.20, 0.42, 0.62, 0.69];
         $this->assertEquals($expected, $roundedResult);
 
-        $potrebnaElektricnaEnergija = $sistem->generatorji[1]->potrebnaElektricnaEnergija['tsv'];
-        $roundedResult = array_map(fn($el) => round($el, 2), $potrebnaElektricnaEnergija);
-        $expected = [0.64, 0.41, 0.31, 0.18, 0.10, 0.07, 0.03, 0.06, 0.20, 0.42, 0.62, 0.69];
-        $this->assertEquals($expected, $roundedResult);
-
-        /*$vracljiveIzgubeTSV = $sistem->hranilniki[0]->vracljiveIzgubeTSV['tsv'];
-        $roundedResult = array_map(fn($el) => round($el, 2), $vracljiveIzgubeTSV);
-        $expected = [1.31, 1.47, 1.91, 2.16, 2.42, 2.39, 2.59, 2.43, 1.97, 1.56, 1.21, 1.17];
-        $this->assertEquals($expected, $roundedResult);
-
-
-        /*$potrebnaToplotaZaGenerator = $sistem->generatorji[0]->vneseneIzgube['tsv'];
-        $roundedResult = array_map(fn($el) => round($el, 2), $potrebnaToplotaZaGenerator);
-        $expected = [377.60, 340.78, 377.01, 364.54, 376.49, 364.30, 376.32, 376.48, 364.73, 377.36, 365.48, 377.74];
-        $this->assertEquals($expected, $roundedResult);
-
-        /*$potrebnaElektricnaEnergijaSistema = $sistem->tsv->potrebnaElektricnaEnergija;
-        $roundedResult = array_map(fn($el) => round($el, 2), $potrebnaElektricnaEnergijaSistema);
-        $expected = [6.99, 6.31, 6.99, 6.76, 6.99, 6.76, 6.99, 6.99, 6.76, 6.99, 6.76, 6.99];
-        $this->assertEquals($expected, $roundedResult);*/
-
-        /*$vracljiveIzgubeVOgrevanje = $sistem->tsv->vracljiveIzgubeVOgrevanje;
-        $roundedResult = array_map(fn($el) => round($el, 2), $vracljiveIzgubeVOgrevanje);
-        $expected = [503.95, 455.18, 503.95, 487.70, 503.95, 487.70, 503.95, 503.95, 487.70, 503.95, 487.70, 503.95];
-        $this->assertEquals($expected, $roundedResult);*/
+        // Poleg polnjenja hranilnika (151–156) šteje še lastna poraba kotla (157–158).
+        $mocKotla = 10;
+        $mocCrpalke = (44 + 0.005 * 320 ** 1.43) / 1000;
+        $mocPomoznih = 0.045 * $mocKotla ** 0.48;
+        foreach ($nepokritaEnergija as $mesec => $toplota) {
+            $ure = $toplota / $mocKotla;
+            $this->assertEqualsWithDelta(
+                $ure * (1.1 * $mocCrpalke + $mocPomoznih),
+                $sistem->generatorji[1]->potrebnaElektricnaEnergija['tsv'][$mesec],
+                1e-9
+            );
+        }
     }
 }

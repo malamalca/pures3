@@ -3,13 +3,14 @@ declare(strict_types=1);
 
 namespace App\Calc\Hrup\UdarniHrup;
 
+use App\Calc\Hrup\Elementi\Konstrukcija;
 use App\Lib\EvalMath;
 
 class UdarniHrupPoenostavljen
 {
     public string $id = '';
     public string $naziv = '';
-    public ?string $idDodatnegaSloja;
+    public ?string $idDodatnegaSloja = null;
 
     public float $Lnweq = 0;
     public float $Lnw = 0;
@@ -87,7 +88,7 @@ class UdarniHrupPoenostavljen
                 case 'konstrukcija':
                     $this->konstrukcija = array_first_callback(
                         $this->konstrukcijeLib,
-                        fn($k) => $k->id == $config->idKonstrukcije
+                        fn($k) => $k->id === $config->idKonstrukcije
                     );
                     if (!$this->konstrukcija) {
                         throw new \Exception(sprintf(
@@ -120,18 +121,14 @@ class UdarniHrupPoenostavljen
      */
     public function analiza($splosniPodatki = null)
     {
-        $this->Lnweq = $this->konstrukcija->Lnw;
-
-        $dodatniSloj = null;
-        if (!empty($this->idDodatnegaSloja)) {
-            $dodatniSloj = array_first_callback(
-                $this->konstrukcija->dodatniSloji,
-                fn($ds) => (!empty($ds->id) && $ds->id == $this->idDodatnegaSloja)
+        if ($this->prostorninaSprejemnegaProstora <= 0 || !is_finite($this->prostorninaSprejemnegaProstora)) {
+            throw new \InvalidArgumentException(
+                "udarniHrup[$this->id].prostorninaSprejemnegaProstora mora biti pozitivna."
             );
         }
+        $this->Lnweq = $this->konstrukcija->Lnw;
+        $dodatniSloj = Konstrukcija::poisciSloj($this->konstrukcija, $this->idDodatnegaSloja);
         if ($dodatniSloj) {
-            $this->f0 = 160 * sqrt($dodatniSloj->dinamicnaTogost / $dodatniSloj->povrsinskaMasa);
-
             $fqs = [100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1200, 1600, 2000, 2500, 3150];
             $refFloor = [67, 67.5, 68, 68.5, 69, 69.5, 70, 70.5, 71, 71, 72, 72, 72, 72, 72, 72];
             $refDelta = [62, 62, 62, 62, 62, 62, 61, 60, 59, 58, 57, 54, 51, 48, 45, 42];
@@ -139,6 +136,12 @@ class UdarniHrupPoenostavljen
             if (isset($dodatniSloj->dLw)) {
                 $this->deltaL = $dodatniSloj->dLw;
             } else {
+                if (($dodatniSloj->dinamicnaTogost ?? 0) <= 0 || $dodatniSloj->povrsinskaMasa <= 0) {
+                    throw new \InvalidArgumentException(
+                        "Sloj $this->idDodatnegaSloja potrebuje dLw ali togost in maso."
+                    );
+                }
+                $this->f0 = 160 * sqrt($dodatniSloj->dinamicnaTogost / $dodatniSloj->povrsinskaMasa);
                 $dL = [];
                 foreach ($fqs as $fq) {
                     $dL[] = 30 * log10($fq / $this->f0);

@@ -3,11 +3,13 @@ declare(strict_types=1);
 
 namespace App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji;
 
+use App\Calc\GF\TSS\OHTSistemi\OHTSistem;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izbire\VrstaHladilnegaKompresorja;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izbire\VrstaHlajenjaHladilnegaSistema;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izbire\VrstaOdvodaToplote;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izbire\VrstaRegulacijeHladilnegaKompresorja;
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izbire\VrstaRegulacijeTemperatureHladilneVode;
+use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izracuni\KorekcijaEER;
 use App\Calc\GF\TSS\TSSPorociloNiz;
 use App\Calc\GF\TSS\TSSPorociloPodatek;
 use App\Lib\Calc;
@@ -187,9 +189,9 @@ class HladilniKompresor extends Generator
             $stDni = Calc::steviloDni($mesec);
             $stUr = 24 * $stDni;
 
-            $potrebnaEnergija = $cona->energijaHlajenje[$mesec] + $cona->energijaRazvlazevanje[$mesec];
+            $potrebnaEnergija = $this->energijaZaGenerator($sistem, $cona, $mesec);
 
-            $this->stUrDelovanjaNaDan[$mesec] = ceil($potrebnaEnergija / $stDni / $this->nazivnaMoc);
+            $this->stUrDelovanjaNaDan[$mesec] = $this->urDelovanjaNaDan($vneseneIzgube, $sistem, $cona, $mesec);
 
             // t_C_gen_op_m
             $stUrNaMesec = $this->stUrDelovanjaNaDan[$mesec] * $stDni;
@@ -225,7 +227,8 @@ class HladilniKompresor extends Generator
                         $f_C_pl_k,
                         $okolje->zunanjaT[$mesec],
                         $okolje->zunanjaVlaga[$mesec],
-                        $stUrNaMesec
+                        $stUrNaMesec,
+                        $mesec
                     );
                     $this->TvstopneHladilneVode[$mesec] = $temperaturaOkoljaKondenzatorja;
                 } else {
@@ -236,7 +239,13 @@ class HladilniKompresor extends Generator
                 $PLV = $f_C_pl_k * $this->faktorHrPl($temperaturaOkoljaKondenzatorja) * 1 * 1;
 
                 // f_EER_corr
-                $this->korekcijskiFaktorEER[$mesec] = $this->korekcijskiFaktorEER($temperaturaOkoljaKondenzatorja);
+                $this->korekcijskiFaktorEER[$mesec] = $this->korekcijskiFaktorEER(
+                    $temperaturaOkoljaKondenzatorja,
+                    $mesec
+                );
+                if (!is_finite($PLV) || $PLV <= 0) {
+                    throw new \DomainException('Neveljaven faktor PLV za mesec ' . Calc::MESECI[$mesec]);
+                }
 
                 $E_C_gen_el_in = $vneseneIzgube[$mesec] /
                     ($this->korekcijskiFaktorEER[$mesec] * $this->EER * $PLV);
@@ -251,6 +260,44 @@ class HladilniKompresor extends Generator
             $this->toplotneIzgube['hlajenje'][$mesec] =
                         ($this->toplotneIzgube['hlajenje'][$mesec] ?? 0) + 0;
         }
+    }
+
+    /**
+     * QC,nd + QDHU,nd * I101: potrebna energija za ure delovanja in f_C,pl (Excel, list C, I107 in I111)
+     *
+     * @param \App\Calc\GF\TSS\OHTSistemi\OHTSistem|mixed $sistem Podatki sistema
+     * @param \stdClass $cona Podatki cone
+     * @param int $mesec Mesec (0-11)
+     * @return float
+     */
+    private function energijaZaGenerator($sistem, $cona, $mesec): float
+    {
+        if ($sistem instanceof OHTSistem) {
+            return $sistem->energijaHlajenjaZaGenerator($cona, $mesec);
+        }
+
+        return $cona->energijaHlajenje[$mesec] + ($cona->energijaRazvlazevanje[$mesec] ?? 0);
+    }
+
+    /**
+     * Število ur delovanja na dan (Excel, list C, I107 in I108; makro prepiše I26:T27 iz I108:T109)
+     *
+     * Ure se računajo le, kadar je QC,nd + QDHU,nd * I101 > 0, in sicer od energije na vhodu
+     * generatorja, ki vsebuje tudi izgube končnih prenosnikov in razvoda.
+     *
+     * @param array $vneseneIzgube Energija na vhodu generatorja (QC,nd + QDHU,nd * I101 + QC,em,ls + QC,dis,ls)
+     * @param \App\Calc\GF\TSS\OHTSistemi\OHTSistem|mixed $sistem Podatki sistema
+     * @param \stdClass $cona Podatki cone
+     * @param int $mesec Mesec (0-11)
+     * @return float
+     */
+    private function urDelovanjaNaDan($vneseneIzgube, $sistem, $cona, $mesec): float
+    {
+        if ($this->energijaZaGenerator($sistem, $cona, $mesec) <= 0) {
+            return 0.0;
+        }
+
+        return OHTSistem::urDelovanjaHlajenjaNaDan((float)$vneseneIzgube[$mesec], $mesec, (float)$this->nazivnaMoc);
     }
 
     /**
@@ -277,28 +324,22 @@ class HladilniKompresor extends Generator
      * f_EER,corr - korekcija nazivnega EER na dejanske temperaturne razmere
      *
      * @param float $temperaturaOkoljaKondenzatorja ϑC,gen,hr,req,in,ref (°C)
+     * @param int $mesec Mesečni indeks
      * @return float
      */
-    private function korekcijskiFaktorEER($temperaturaOkoljaKondenzatorja)
+    private function korekcijskiFaktorEER($temperaturaOkoljaKondenzatorja, int $mesec)
     {
         $deltaCond = $this->vrstaHlajenja->deltaTnaKondenzatorju($this->kondenzatorVKanalu);
         $deltaEvap = $this->vrstaHlajenja->deltaTnaUparjalniku();
 
-        $TnosilcaHladu = 273.15 + $this->TizhodnegaZraka - $deltaEvap;
-        $TnazivnaNosilcaHladu = 273.15 + $this->vrstaHlajenja->TnaIzstopuIzUparjalnika() - $deltaEvap;
-
-        if ((273.15 + $temperaturaOkoljaKondenzatorja + $deltaCond) - $TnosilcaHladu == 0) {
-            $temperaturaOkoljaKondenzatorja++;
-        }
-
-        return $TnosilcaHladu / ((273.15 + $temperaturaOkoljaKondenzatorja + $deltaCond) - $TnosilcaHladu) /
-            (
-                $TnazivnaNosilcaHladu /
-                (
-                    (273.15 + $this->vrstaHlajenja->TzaHlajenjeKondenzatorja() + $deltaCond) -
-                    $TnazivnaNosilcaHladu
-                )
-            );
+        return KorekcijaEER::faktor(
+            $mesec,
+            $this->EER,
+            $this->TizhodnegaZraka - $deltaEvap,
+            $temperaturaOkoljaKondenzatorja + $deltaCond,
+            $this->vrstaHlajenja->TnaIzstopuIzUparjalnika() - $deltaEvap,
+            $this->vrstaHlajenja->TzaHlajenjeKondenzatorja() + $deltaCond
+        );
     }
 
     /**
@@ -315,6 +356,7 @@ class HladilniKompresor extends Generator
      * @param float $zunanjaT Zunanja temperatura (°C)
      * @param float $zunanjaVlaga Zunanja relativna vlažnost (%)
      * @param float $stUrNaMesec t_C,gen,op,m - število ur delovanja v mesecu
+     * @param int $mesec Mesečni indeks
      * @return float
      */
     // phpcs:ignore
@@ -323,7 +365,8 @@ class HladilniKompresor extends Generator
         $f_C_pl_k,
         $zunanjaT,
         $zunanjaVlaga,
-        $stUrNaMesec
+        $stUrNaMesec,
+        int $mesec
     ) {
         $Tref = $this->vrstaOdvodaToplote->TvstopneHladilneVode();
 
@@ -348,7 +391,7 @@ class HladilniKompresor extends Generator
 
             // Q_hr,out - toplota, odvedena prek prenosnika
             $odvedenaToplota = $vneseneIzgube *
-                (1 + 1 / ($this->EER * $f_C_pl_k * $this->korekcijskiFaktorEER($Tvstopna)));
+                (1 + 1 / ($this->EER * $f_C_pl_k * $this->korekcijskiFaktorEER($Tvstopna, $mesec)));
 
             $nova = $Tizstopna +
                 $odvedenaToplota / ($stUrNaMesec * $this->nazivnaMocPrenosnikaOdvodaToplote) * $deltaTref;
@@ -406,8 +449,7 @@ class HladilniKompresor extends Generator
             foreach (array_keys(Calc::MESECI) as $mesec) {
                 $stDni = Calc::steviloDni($mesec);
                 $stUr = 24 * $stDni;
-                $potrebnaEnergija = $cona->energijaHlajenje[$mesec] + $cona->energijaRazvlazevanje[$mesec];
-                $this->stUrDelovanjaNaDan[$mesec] = ceil($potrebnaEnergija / $stDni / $this->nazivnaMoc);
+                $this->stUrDelovanjaNaDan[$mesec] = $this->urDelovanjaNaDan($vneseneIzgube, $sistem, $cona, $mesec);
 
                 if ($vneseneIzgube[$mesec] > 0) {
                     $this->potrebnaElektricnaEnergija['hlajenje'][$mesec] =

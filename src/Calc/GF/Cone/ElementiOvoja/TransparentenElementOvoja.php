@@ -33,10 +33,12 @@ class TransparentenElementOvoja extends ElementOvoja
      */
     protected function parseConfig($config)
     {
-        parent::parseConfig($config);
-
         if (is_string($config)) {
             $config = json_decode($config);
+        }
+        parent::parseConfig($config);
+        if (!is_finite($this->povrsina) || $this->povrsina <= 0) {
+            throw new \DomainException("Površina elementa $this->id mora biti pozitivna.");
         }
 
         $EvalMath = new EvalMath();
@@ -44,8 +46,10 @@ class TransparentenElementOvoja extends ElementOvoja
         $numSettings = ['A', 'B', 'sirinaOkvirja', 'sirinaStekla', 'visinaStekla', 'dolzinaOkvirja', 'delezOkvirja'];
         $EvalMath->setVar('povrsina', $this->povrsina);
         foreach ($numSettings as $setting) {
-            if (isset($config->$setting) && gettype($config->$setting) == 'string') {
-                $config->$setting = (float)$EvalMath->e($config->$setting);
+            if (isset($config->$setting)) {
+                if (is_string($config->$setting)) {
+                    $config->$setting = (float)$EvalMath->e($config->$setting);
+                }
                 $EvalMath->setVar($setting, $config->$setting);
             }
         }
@@ -75,18 +79,29 @@ class TransparentenElementOvoja extends ElementOvoja
         }
 
         /** @var \stdClass $config */
-        if (!empty($config->A) && !empty($config->B) && !empty($config->sirinaOkvirja)) {
+        if (isset($config->A, $config->B, $config->sirinaOkvirja)) {
             $config->sirinaStekla = $config->A - $config->sirinaOkvirja * 2;
             $config->visinaStekla = $config->B - $config->sirinaOkvirja * 2;
             $config->dolzinaOkvirja = 2 * $config->A + 2 * $config->B;
         }
 
-        if (empty($config->delezOkvirja) && !empty($config->visinaStekla) && !empty($config->sirinaStekla)) {
+        if (
+            ($config->sirinaOkvirja ?? 0) < 0 ||
+            ($config->sirinaStekla ?? 0) < 0 || ($config->visinaStekla ?? 0) < 0 ||
+            (isset($config->A, $config->B, $config->sirinaOkvirja) &&
+                min($config->sirinaStekla, $config->visinaStekla) <= 0)
+        ) {
+            throw new \DomainException("Neveljavne mere stekla ali okvirja elementa $this->id.");
+        }
+        if (!isset($config->delezOkvirja) && !empty($config->visinaStekla) && !empty($config->sirinaStekla)) {
             $this->delezOkvirja = 1 - ($config->sirinaStekla * $config->visinaStekla / $this->povrsina);
         } else {
             $this->delezOkvirja = $config->delezOkvirja ?? 1;
         }
 
+        if (!is_finite($this->delezOkvirja) || $this->delezOkvirja < 0 || $this->delezOkvirja > 1) {
+            throw new \DomainException("Delež okvirja elementa $this->id mora biti med 0 in 1.");
+        }
         $this->delezOkvirja = !empty($this->options['referencnaStavba']) ? 0.25 : $this->delezOkvirja;
 
         $this->dolzinaOkvirja = $config->dolzinaOkvirja ?? 1;

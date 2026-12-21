@@ -20,31 +20,26 @@ class IzracunUdarnegaHrupa extends Command
         parent::run();
 
         /** @var \stdClass $splosniPodatki */
-        $splosniPodatki = App::loadProjectData('Hrup', $projectId, 'splosniPodatki');
+        $splosniPodatki = App::loadProjectData('Hrup', $projectId, 'splosniPodatki') ?? new \stdClass();
         if (!$this->validateSchema(json: $splosniPodatki, schema: 'splosniPodatki', area: 'Hrup')) {
             return;
         }
 
-        $konstrukcijeLib = App::loadProjectCalculation('Hrup', $projectId, 'elementi' . DS . 'konstrukcije');
+        $konstrukcijeLib = App::loadProjectCalculation('Hrup', $projectId, 'elementi' . DS . 'konstrukcije') ?? [];
 
         /** @var array|null $hrupIn */
-        $hrupIn = App::loadProjectData('Hrup', $projectId, 'udarniHrup');
-        if ($hrupIn === null) {
-            return;
-        }
+        $hrupIn = App::loadProjectData('Hrup', $projectId, 'udarniHrup') ?? [];
         if (!$this->validateSchema(json: $hrupIn, schema: 'udarniHrup', area: 'Hrup')) {
             return;
         }
 
-        if ($hrupIn) {
-            $hrupOut = [];
-            foreach ($hrupIn as $konstrukcijaConfig) {
-                $konstrukcija = new UdarniHrupPoenostavljen($konstrukcijeLib, $konstrukcijaConfig);
-                $konstrukcija->analiza($splosniPodatki);
-                $hrupOut[] = $konstrukcija->export();
-            }
-
-            App::saveProjectCalculation('Hrup', $projectId, 'udarniHrup', $hrupOut);
+        $hrupOut = [];
+        foreach ($hrupIn as $konstrukcijaConfig) {
+            $konstrukcija = new UdarniHrupPoenostavljen($konstrukcijeLib, $konstrukcijaConfig);
+            $konstrukcija->analiza($splosniPodatki);
+            $hrupOut[] = $konstrukcija->export();
         }
+
+        App::saveProjectCalculation('Hrup', $projectId, 'udarniHrup', $hrupOut);
     }
 }

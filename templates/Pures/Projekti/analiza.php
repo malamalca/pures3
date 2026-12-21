@@ -1,4 +1,5 @@
 <?php
+    use App\Calc\GF\Stavbe\MerilaStavbe;
     use App\Core\App;
     use App\Lib\Calc;
 ?>
@@ -84,14 +85,14 @@
     <tr>
         <td class="right">X<sub>H'tr</sub> × H'<sub>tr,dov</sub></td>
         <td></td>
-        <td class="center"><?= $this->numFormat($stavba->dovoljenSpecKoeficientTransmisijskihIzgub * $stavba->X_Htr, 3) ?></td>
-        <?php if ($stavba->vrsta == 'zahtevna') { ?><td class="center"><?= $this->numFormat($stavba->dovoljenSpecKoeficientTransmisijskihIzgub * $stavba->X_Htr, 3) ?></td><?php } ?>
+        <td class="center"><?= $this->numFormat(MerilaStavbe::transmisija($stavba, $stavba->X_Htr)->meja, 3) ?></td>
+        <?php if ($stavba->vrsta == 'zahtevna') { ?><td class="center"><?= $this->numFormat(MerilaStavbe::transmisija($refStavba, $refStavba->X_Htr)->meja, 3) ?></td><?php } ?>
         <td>W/m²K</td>
     </tr>
     <tr class="noprint">
         <td colspan="<?= ($stavba->vrsta == 'zahtevna') ? 5 : 4 ?>" class="math">
             `H'_(tr,dov)=0.25 + theta_(an)/300 + 0.04/f_0 + z/8 = 0.25 + <?= $this->numFormat($stavba->povprecnaLetnaTemp, 1, '.') ?>/300 + 0.04/<?= $this->numFormat($stavba->faktorOblike, 3, '.') ?> + <?= $this->numFormat($stavba->razmerjeTranspCelota, 3, '.') ?>/8 = <?= $this->numFormat($stavba->dovoljenSpecKoeficientTransmisijskihIzgub, 3, '.') ?>`<br />
-            `X_(H'_(tr)) * H'_(tr,dov)=<?= $this->numFormat($stavba->dovoljenSpecKoeficientTransmisijskihIzgub, 3, '.') ?>*<?= $this->numFormat($stavba->X_Htr, 1, '.') ?>=<?= $this->numFormat($stavba->dovoljenSpecKoeficientTransmisijskihIzgub * $stavba->X_Htr, 3, '.') ?>`
+            `X_(H'_(tr)) * H'_(tr,dov)=<?= $this->numFormat($stavba->dovoljenSpecKoeficientTransmisijskihIzgub, 3, '.') ?>*<?= $this->numFormat($stavba->X_Htr, 1, '.') ?>=<?= $this->numFormat(MerilaStavbe::transmisija($stavba, $stavba->X_Htr)->meja, 3, '.') ?>`
         </td>
     </tr>
     <tr>

@@ -279,4 +279,20 @@ class OdmevniHrupTest extends TestCase
         $this->assertNull($prostor->skladnost->ustreza);
         $this->assertNotFalse(json_encode($prostor->export()));
     }
+
+    public function testMejaIzpodriva(): void
+    {
+        $vhod = json_decode((string)file_get_contents(PROJECTS . 'Hrup/TestniProjekt/podatki/odmevniHrup.json'))[0];
+        $vhod->prostornina = 100;
+        $vhod->vrsta = 'lastna';
+        $vhod->nazivVrste = 'Primer';
+        $vhod->mejniOdmevniCas = 2;
+        foreach ([18.99, 19, 19.01] as $omara) {
+            $vhod->posamezniElementi[0]->prostornina = $omara;
+            $prostor = new Prostor($vhod);
+            $prostor->analiza();
+            $this->assertSame($omara < 19, $prostor->po->modelUporaben);
+            $this->assertSame($omara < 19 ? true : null, $prostor->skladnost->ustreza);
+        }
+    }
 }

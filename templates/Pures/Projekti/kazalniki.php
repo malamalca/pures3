@@ -1,8 +1,11 @@
 <?php
+    use App\Calc\GF\Stavbe\MerilaStavbe;
     use App\Core\App;
 ?>
 <p class="actions">
-<a class="button" href="<?= App::url('/pures/projekti/view/' . $projectId) ?>">&larr; Nazaj</a>
+    <a class="button" href="<?= App::url('/pures/projekti/view/' . $projectId) ?>">&larr; Nazaj</a>
+    <a class="button active" href="<?= App::url('/pures/projekti/kazalniki/' . $projectId) ?>">Kazalniki sNES</a>
+    <a class="button" href="<?= App::url('/pures/projekti/izkaznica/' . $projectId) ?>">Kazalniki EI</a>
 </p>
 
 <?php
@@ -12,32 +15,7 @@
 <p>Za energetsko nezahtevne stavbe se kazalniki energijske učinkovitosti sNES ne določajo.</p>
 <?php
     } else {
-        $kazalnik = new \stdClass();
-        $kazalnik->specificna = $stavba->specificnaPrimarnaEnergija;
-        $kazalnik->korigirana = $stavba->korigiranaSpecificnaPrimarnaEnergija;
-        $kazalnik->rove = $stavba->ROVE;
-        $kazalnik->co2 = $stavba->izpustCO2;
-
-        if ($stavba->vrsta == 'zahtevna') {
-            // Energetsko zahtevna stavba se primerja z referenčno stavbo
-            $refKorigirana = $refStavba->korigiranaSpecificnaPrimarnaEnergija;
-            $refKorigirano = abs($refKorigirana - $refStavba->specificnaPrimarnaEnergija) > 0.05;
-
-            $kazalnik->meja = $refKorigirano ? $refKorigirana : $refStavba->specificnaPrimarnaEnergija;
-            $kazalnik->mejaOznaka = $refKorigirano ? 'Ptot,ref,kor,an' : 'Ptot,ref,an';
-            // Zeleno polje označuje tudi nižje izpuste od referenčne stavbe
-            $kazalnik->co2Ustreza = $stavba->izpustCO2 < $refStavba->izpustCO2;
-        } else {
-            $kazalnik->meja = $stavba->dovoljenaKorigiranaSpecificnaPrimarnaEnergija;
-            $kazalnik->mejaOznaka = '';
-            // Izpusti CO2 so pri manj zahtevni stavbi informativni kazalnik brez omejitev
-            $kazalnik->co2Ustreza = false;
-        }
-
-        // 6. odstavek 11. člena: pri prekoračitvi Q'H,nd,dov,kor,an nad 20 % kompenzacija z YH,nd ni dopustna
-        $kazalnik->energijaUstreza = $kazalnik->korigirana <= $kazalnik->meja &&
-            ($stavba->vrsta == 'zahtevna' || ($stavba->prekoracitevQHndDopustna ?? true));
-        $kazalnik->roveUstreza = round($stavba->ROVE, 0) >= round($stavba->minROVE, 0);
+        $kazalnik = MerilaStavbe::snes($stavba, $refStavba ?? null);
 ?>
 <h1>Kazalniki energijske učinkovitosti sNES "<?= h($splosniPodatki->stavba->naziv) ?>"</h1>
 
@@ -66,7 +44,7 @@
         if ($stavba->vrsta == 'zahtevna') {
 ?>
     <tr>
-        <td>Specifična potrebna skupna primarna energija referenčne stavbe</td>
+        <td>Korigirana specifična potrebna skupna primarna energija referenčne stavbe</td>
         <td>E'<sub><?= $kazalnik->mejaOznaka ?></sub></td>
         <td class="center"><?= $this->numFormat($kazalnik->meja, 1) ?> kWh/(m<sup>2</sup>an)</td>
     </tr>
@@ -93,12 +71,12 @@
     <tr>
         <td>Razmernik obnovljivih virov energije</td>
         <td>ROVE</td>
-        <td class="center"><?= $this->numFormat($kazalnik->rove, 0) ?> %</td>
+        <td class="center"><?= $this->numFormat($kazalnik->rove, 2) ?> %</td>
     </tr>
     <tr>
         <td>Minimalni zahtevani razmernik</td>
         <td>ROVE<sub>min</sub></td>
-        <td class="center"><?= $this->numFormat($stavba->minROVE, 0) ?> %</td>
+        <td class="center"><?= $this->numFormat($stavba->minROVE, 2) ?> %</td>
     </tr>
     <tr>
         <td>Ustreza minimalni zahtevi ROVE</td>

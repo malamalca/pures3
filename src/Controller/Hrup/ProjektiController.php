@@ -103,8 +103,7 @@ class ProjektiController extends Controller
      */
     public function izjava($projectId)
     {
-        App::set('projectId', $projectId);
-        App::set('splosniPodatki', App::loadProjectData('Hrup', $projectId, 'splosniPodatki'));
+        $this->izkaz($projectId);
     }
 
     /**

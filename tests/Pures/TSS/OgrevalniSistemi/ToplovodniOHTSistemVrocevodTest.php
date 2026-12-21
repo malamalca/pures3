@@ -8,6 +8,41 @@ use PHPUnit\Framework\TestCase;
 
 final class ToplovodniOHTSistemVrocevodTest extends TestCase
 {
+    public function testZaporedniPodpostaji(): void
+    {
+        $mapa = PROJECTS . 'Pures/TestniProjekt/izracuni/';
+        $cona = json_decode(file_get_contents($mapa . 'cone.json'))[0];
+        $okolje = json_decode(file_get_contents($mapa . 'okolje.json'));
+        $cona->energijaTSV = array_fill(0, 12, 100);
+        foreach ([0, 0.8, 1] as $delez) {
+            $prva = (object)[
+                'id' => 'A', 'vrsta' => 'toplotnaPodpostaja', 'nazivnaMoc' => 12, 'tip' => 'vrocevod',
+                'razredIzolacije' => 'primarna3sekundarna4', 'regulacija' => 'konstantnaTemperatura',
+            ];
+            $druga = clone $prva;
+            $druga->id = 'B';
+            $prva->delezPokrivanjaEnegije = $delez;
+            $sistem = new ToplovodniOHTSistem((object)[
+                'id' => 'VV', 'idCone' => 'Cona1', 'vrsta' => 'toplovodni', 'energent' => 'daljinsko',
+                'ogrevanje' => (object)['rezim' => '40/30', 'generatorji' => ['A', 'B']],
+                'tsv' => (object)['rezim' => '55/45', 'generatorji' => ['A', 'B']],
+                'generatorji' => [$prva, $druga],
+            ]);
+            $sistem->analiza($cona, $okolje);
+            [$a, $b] = $sistem->generatorji;
+            foreach (['tsv', 'ogrevanje'] as $namen) {
+                $vhod = $a->vneseneIzgube[$namen][0] + $a->nepokritaEnergija[$namen][0];
+                $this->assertGreaterThan(0, $vhod);
+                if ($namen === 'tsv') {
+                    $this->assertEquals(100, $vhod);
+                }
+                $this->assertEqualsWithDelta($vhod * $delez, $a->vneseneIzgube[$namen][0], 1e-8);
+                $this->assertEqualsWithDelta($vhod * (1 - $delez), $b->vneseneIzgube[$namen][0], 1e-8);
+                $this->assertEquals(0, $b->nepokritaEnergija[$namen][0]);
+            }
+        }
+    }
+
     public function testOgrevanje(): void
     {
         /** @var array $coneIn */

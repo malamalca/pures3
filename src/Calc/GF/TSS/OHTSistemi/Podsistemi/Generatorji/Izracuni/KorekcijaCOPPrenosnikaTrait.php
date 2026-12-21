@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji;
+namespace App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izracuni;
 
 use App\Calc\GF\TSS\OHTSistemi\Podsistemi\KoncniPrenosniki\KoncniPrenosnik;
 

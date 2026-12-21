@@ -50,8 +50,8 @@ class Konstrukcija
      */
     public array $opozorila = [];
 
-    public float $C = 0;
-    public float $Ctr = 0;
+    public ?float $C = null;
+    public ?float $Ctr = null;
 
     public float $Lnw = 0;
     public ?float $dLw;
@@ -59,6 +59,9 @@ class Konstrukcija
     public array $dodatniSloji = [];
 
     private array $options = [];
+    private ?float $osnovnaMasa = null;
+    private ?float $vhodniDR = null;
+    private ?array $vhodniSloji = null;
 
     /**
      * Class Constructor
@@ -116,6 +119,7 @@ class Konstrukcija
                 case 'dodatniSloji':
                     if (isset($config->dodatniSloji)) {
                         foreach ($config->dodatniSloji as $dodatniSloj) {
+                            $dodatniSloj = clone $dodatniSloj;
                             if (isset($dodatniSloj->povrsinskaMasa) && is_string($dodatniSloj->povrsinskaMasa)) {
                                 $dodatniSloj->povrsinskaMasa = (float)$EvalMath->e($dodatniSloj->povrsinskaMasa);
                             }
@@ -157,6 +161,16 @@ class Konstrukcija
      */
     public function analiza()
     {
+        $this->osnovnaMasa ??= $this->povrsinskaMasa;
+        $this->povrsinskaMasa = $this->osnovnaMasa;
+        $this->vhodniSloji ??= $this->dodatniSloji;
+        $this->dodatniSloji = array_map(fn($sloj) => clone $sloj, $this->vhodniSloji);
+        $this->vhodniDR ??= $this->dR;
+        $this->dR = $this->vhodniDR;
+        $this->dRspekter = [];
+        $this->RSkupaj = [];
+        $this->RoktaveSkupaj = [];
+        $this->opozorila = [];
         foreach ($this->dodatniSloji as $dodatniSloj) {
             if ($dodatniSloj->vrsta == VrstaDodatnegaSloja::Pritrjen) {
                 $this->povrsinskaMasa += $dodatniSloj->povrsinskaMasa;
@@ -179,10 +193,10 @@ class Konstrukcija
             }
         }
         $this->Roktave = Calc::oktavniSpekter($this->R);
-        if (empty($this->C)) {
+        if ($this->C === null) {
             $this->C = $this->tipKonstrukcije->C($this->povrsinskaMasa, $this->R);
         }
-        if (empty($this->Ctr)) {
+        if ($this->Ctr === null) {
             $this->Ctr = $this->tipKonstrukcije->Ctr($this->povrsinskaMasa, $this->R);
         }
 
@@ -251,6 +265,27 @@ class Konstrukcija
             }
             $this->RoktaveSkupaj = Calc::oktavniSpekter($this->RSkupaj);
         }
+    }
+
+    /**
+     * Izpuščen sklic pomeni golo konstrukcijo, neznan sklic pa napako v podatkih.
+     *
+     * @param self|\stdClass $konstrukcija Konstrukcija iz knjižnice
+     * @param string|null $id Oznaka sloja
+     * @return \stdClass|null
+     */
+    public static function poisciSloj(self|stdClass $konstrukcija, ?string $id): ?stdClass
+    {
+        if ($id === null) {
+            return null;
+        }
+        foreach ($konstrukcija->dodatniSloji ?? [] as $sloj) {
+            if (($sloj->id ?? null) === $id) {
+                return $sloj;
+            }
+        }
+
+        throw new \InvalidArgumentException("Konstrukcija $konstrukcija->id nima dodatnega sloja $id.");
     }
 
     /**
@@ -336,6 +371,7 @@ class Konstrukcija
                 if ($prop->getName() == 'dodatniSloji') {
                     $konstrukcija->dodatniSloji = [];
                     foreach ($prop->getValue($this) as $dodatniSloj) {
+                        $dodatniSloj = clone $dodatniSloj;
                         $dodatniSloj->vrsta = (string)$dodatniSloj->vrsta->value;
                         $konstrukcija->dodatniSloji[] = $dodatniSloj;
                     }

@@ -76,6 +76,29 @@ final class SplitHladilniOHTSistemTest extends TestCase
     }
 
     /**
+     * Ure delovanja so omejene na 24 na dan: (36,05 + 3000) kWh / 31 / 3,5 kW = 28 h → 24 h
+     */
+    public function testUreDelovanjaNajvec24NaDan(): void
+    {
+        $coneIn = json_decode(file_get_contents(PROJECTS . 'Pures' . DS . 'TestniProjekt' . DS . 'izracuni' . DS . 'cone.json'));
+        $cona = $coneIn[0];
+        $cona->energijaRazvlazevanje = [0, 0, 0, 0, 0, 0, 3000, 0, 0, 0, 0, 0];
+
+        $okolje = new \stdClass();
+        $okolje->projektnaZunanjaT = -13;
+        $okolje->zunanjaT = [-1, 1, 5, 9, 14, 17, 19, 19, 15, 10, 4, 0];
+        $okolje->zunanjaVlaga = [82, 78, 74, 72, 73, 74, 75, 77, 81, 83, 85, 85];
+
+        $sistem = new SplitHladilniOHTSistem(json_decode(
+            '{"id":"HLA","idCone":"Cona1","vrsta":"splitHlajenje","regulacija":"OnOff","nazivnaMoc":3.5,"EER":4}'
+        ));
+        $sistem->analiza($cona, $okolje);
+
+        $this->assertEquals(24, $sistem->generatorji[0]->stUrDelovanjaNaDan[6]);
+        $this->assertEquals(0, $sistem->generatorji[0]->stUrDelovanjaNaDan[0]);
+    }
+
+    /**
      * Id sistema, ki ga poda uporabnik, se ne sme prepisati z id-jem generatorja (»splitHlajenje«); brez id-ja velja ta.
      */
     public function testIdSistema(): void

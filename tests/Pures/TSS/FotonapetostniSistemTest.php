@@ -182,6 +182,41 @@ final class FotonapetostniSistemTest extends TestCase
         $this->pvInOkolje(array_fill(0, 12, 100), ['lastnistvo' => (object)['delez' => 1.5]]);
     }
 
+    /**
+     * Pri več fotonapetostnih sistemih vsak naslednji pokriva le porabo, ki je prejšnji niso pokrili
+     * (IzracunTSS). Pred popravkom je drugi sistem dobil celotno porabo, skupna samooskrba pa je
+     * presegla porabo stavbe.
+     */
+    public function testVecSistemovPokrivaSamoPreostaloPorabo(): void
+    {
+        $poraba = array_fill(0, 12, 150);
+        $porabaStavbe = $poraba;
+        $skupajPorabljeno = 0;
+        $porabljeno = [];
+
+        foreach (['PV1', 'PV2'] as $id) {
+            [$pv, $okolje] = $this->pvInOkolje(array_fill(0, 12, 100), ['id' => $id, 'vgrajenHranilnik' => true]);
+            $pv->analiza($poraba, $okolje);
+            $porabljeno[$id] = array_sum($pv->porabljenaEnergija);
+            $skupajPorabljeno += $porabljeno[$id];
+
+            $poraba = FotonapetostniSistem::preostalaPotrebnaEnergija($poraba, $pv->porabljenaEnergija);
+        }
+
+        $this->assertEqualsWithDelta(1200, $porabljeno['PV1'], 1e-6);
+        $this->assertEqualsWithDelta(600, $porabljeno['PV2'], 1e-6);
+        $this->assertEqualsWithDelta(array_sum($porabaStavbe), $skupajPorabljeno, 1e-6);
+        $this->assertEquals(array_fill(0, 12, 0.0), $poraba);
+    }
+
+    public function testPreostalaPotrebnaEnergijaNiNegativna(): void
+    {
+        $this->assertSame(
+            [0 => 0.0, 1 => 30.0, 2 => 0.0],
+            FotonapetostniSistem::preostalaPotrebnaEnergija([0 => 50, 1 => 40, 2 => 0], [0 => 80, 1 => 10])
+        );
+    }
+
     public function testBrezPorabeNiDeljenjaZNic(): void
     {
         [$pv, $okolje] = $this->pvInOkolje(array_fill(0, 12, 100), ['oddajaVOmrezje' => true]);

@@ -25,8 +25,20 @@ class HladilniSistemSHladnoVodo extends OHTSistem
         $stDni = Calc::steviloDni($mesec);
         $stUr = 24 * $stDni;
 
-        $potrebnaEnergija = $cona->energijaHlajenje[$mesec] + $cona->energijaRazvlazevanje[$mesec];
-        $ret = ceil($potrebnaEnergija / $stDni / $this->standardnaMoc($cona, $okolje)) * $stDni;
+        // Excel, list C, I107: ure se računajo le, kadar je QC,nd + QDHU,nd * I101 > 0, in sicer od te
+        // energije, povečane za izgube končnih prenosnikov in razvoda
+        $potrebnaEnergija = $this->energijaHlajenjaZaGenerator($cona, $mesec);
+        if ($potrebnaEnergija <= 0) {
+            return 0.0;
+        }
+        $potrebnaEnergija = $this->energijaZaUreDelovanjaHlajenja[$mesec] ?? $potrebnaEnergija;
+
+        // I109: največ 24 ur na dan
+        $ret = self::urDelovanjaHlajenjaNaDan(
+            (float)$potrebnaEnergija,
+            $mesec,
+            $this->standardnaMoc($cona, $okolje)
+        ) * $stDni;
 
         return $ret;
     }

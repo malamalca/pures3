@@ -28,7 +28,7 @@
                                 "gostota": {"type": "number", "description": "Gostota materiala [kg/m³]"},
                                 "specificnaToplota": {"type": "number", "description": "Specificna toplota materiala c [J/kgK]"},
                                 "difuzijskaUpornost": {"type": "number", "description": "Difuzijska upornost prehodu vodne pare µ [-]"},
-                                "Sd": {"type": "number", "description": "Relativna difuzijska upornost s<sub>d</sub> [m]"}
+                                "Sd": {"type": "number", "description": "Relativna difuzijska upornost s<sub>d</sub> [m]. Sloj samo z difuzijsko upornostjo podaj brez debeline in lambda."}
                             }
                         },
                         {

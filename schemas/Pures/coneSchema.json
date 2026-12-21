@@ -9,7 +9,7 @@
             "id": {"type": "string", "description": "Šifra cone"},
             "naziv": {"type": "string", "description": "Naziv cone"},
             "klasifikacija" : {
-                "enum": ["St-1", "St-2", "St-3", "Go-1", "Ho-1", "Po-1", "In-1", "Sd-1", "Ra-1", "Kn-1", "Iz-1", "Iz-2", "Bo-1", "Sp-1", "Tr-1"],
+                "enum": ["St-1", "St-2", "St-3", "Go-1", "Ho-1", "Po-1", "In-1", "Sd-1", "Ra-1", "Kn-1", "Iz-1", "Bo-1", "Sp-1", "Tr-1"],
                 "description": "Klasifikacija cone po standardu SIST ISO 18523-1"
             },
 
@@ -73,30 +73,22 @@
                         "type": "object",
                         "required": ["vrsta"],
                         "properties": {
-                            "vrsta": {"const": "naravno", "description": "Vrsta prezračevanja (naravno/prisilno/rekuperacija)"},
+                            "vrsta": {"enum": ["naravno"], "description": "Vrsta prezračevanja (naravno/prisilno/rekuperacija)"},
                             "izmenjava": {
-                                "oneOf": [
-                                    {"type": "number"},
-                                    {
-                                        "type": "object",
-                                        "properties": {
-                                            "ogrevanje": {"type": "number", "description": "Število izmenjav zraka v času ogrevanja n [1/h]"},
-                                            "hlajenje": {"type": "number", "description": "Število izmenjav zraka v času hlajenja n [1/h]"}
-                                        }
-                                    }
-                                ]
+                                "type": ["object", "number"],
+                                "required": ["ogrevanje", "hlajenje"],
+                                "properties": {
+                                    "ogrevanje": {"type": "number", "description": "Število izmenjav zraka v času ogrevanja n [1/h]"},
+                                    "hlajenje": {"type": "number", "description": "Število izmenjav zraka v času hlajenja n [1/h]"}
+                                }
                             },
                             "volumenDovedenegaZraka": {
-                                "oneOf": [
-                                    {"type": "number"},
-                                    {
-                                        "type": "object",
-                                        "properties": {
-                                            "ogrevanje": {"type": "number", "description": "Količina dovedenega zraka v času ogrevanja V [m³/h]"},
-                                            "hlajenje": {"type": "number", "description": "Količina dovedenega zraka v času hlajenja V [m³/h]"}
-                                        }
-                                    }
-                                ]
+                                "type": ["object", "number"],
+                                "required": ["ogrevanje", "hlajenje"],
+                                "properties": {
+                                    "ogrevanje": {"type": "number", "description": "Količina dovedenega zraka v času ogrevanja V [m³/h]"},
+                                    "hlajenje": {"type": "number", "description": "Količina dovedenega zraka v času hlajenja V [m³/h]"}
+                                }
                             }
                         }
                     },
@@ -108,20 +100,22 @@
                             {"required": ["volumenDovedenegaZraka"]}
                         ],
                         "properties": {
-                            "vrsta": {"const": "mehansko", "description": "Vrsta prezračevanja (naravno/prisilno/rekuperacija)"},
+                            "vrsta": {"enum": ["mehansko"], "description": "Vrsta prezračevanja (naravno/prisilno/rekuperacija)"},
                             "regulacija": {
                                 "enum": ["brez", "senzorPrisotnosti", "senzorCO2", "senzorStevilaLjudi"],
                                 "description": "Vrsta regulacije prezračevanja (brez/senzorPrisotnosti/senzorCO2/senzorStevilaLjudi)"
                             },
                             "izmenjava": {
-                                "type": "object",
+                                "type": ["object", "number"],
+                                "required": ["ogrevanje", "hlajenje"],
                                 "properties": {
                                     "ogrevanje": {"type": "number", "description": "Število izmenjav zraka v času ogrevanja n [1/h]"},
                                     "hlajenje": {"type": "number", "description": "Število izmenjav zraka v času hlajenja n [1/h]"}
                                 }
                             },
                             "volumenDovedenegaZraka": {
-                                "type": "object",
+                                "type": ["object", "number"],
+                                "required": ["ogrevanje", "hlajenje"],
                                 "properties": {
                                     "ogrevanje": {"type": "number", "description": "Količina dovedenega zraka v času ogrevanja V [m³/h]"},
                                     "hlajenje": {"type": "number", "description": "Količina dovedenega zraka v času hlajenja V [m³/h]"}
@@ -137,21 +131,23 @@
                             {"required": ["volumenDovedenegaZraka"]}
                         ],
                         "properties": {
-                            "vrsta": {"const": "rekuperacija", "description": "Vrsta prezračevanja (naravno/prisilno/rekuperacija)"},
+                            "vrsta": {"enum": ["rekuperacija"], "description": "Vrsta prezračevanja (naravno/prisilno/rekuperacija)"},
                             "izkoristek": {"type": "number", "description": "Referenčni izkoristek vračanja toplote prezračevalnega sistema z rekuperacijo η<sub>V</sub> [-]"},
                             "regulacija": {
                                 "enum": ["brez", "senzorPrisotnosti", "senzorCO2", "senzorStevilaLjudi"],
                                 "description": "Vrsta regulacije prezračevanja (brez/senzorPrisotnosti/senzorCO2/senzorStevilaLjudi)"
                             },
                             "izmenjava": {
-                                "type": "object",
+                                "type": ["object", "number"],
+                                "required": ["ogrevanje", "hlajenje"],
                                 "properties": {
                                     "ogrevanje": {"type": "number"},
                                     "hlajenje": {"type": "number"}
                                 }
                             },
                             "volumenDovedenegaZraka": {
-                                "type": "object",
+                                "type": ["object", "number"],
+                                "required": ["ogrevanje", "hlajenje"],
                                 "properties": {
                                     "ogrevanje": {"type": "number"},
                                     "hlajenje": {"type": "number"}

@@ -109,8 +109,9 @@ class ToplotnaPodpostaja extends Generator
             $Q_w_DO_l = $H_ds * ($temperaturaMedija - $temperaturaOkolice) * $stDni / 365;
 
             ////////////////////////////////////////////////////////////////////////////////////////////////////////////
-            $this->vneseneIzgube['tsv'][$mesec] = $vneseneIzgube[$mesec] ?? '';
-            $this->nepokritaEnergija['tsv'][$mesec] = $vneseneIzgube[$mesec] * $this->delezPokrivanjaEnegije;
+            $this->vneseneIzgube['tsv'][$mesec] = ($vneseneIzgube[$mesec] ?? 0) * $this->delezPokrivanjaEnegije;
+            $this->nepokritaEnergija['tsv'][$mesec] =
+                ($vneseneIzgube[$mesec] ?? 0) - $this->vneseneIzgube['tsv'][$mesec];
 
             $this->toplotneIzgube['tsv'][$mesec] = $Q_w_DO_l;
 
@@ -169,7 +170,8 @@ class ToplotnaPodpostaja extends Generator
 
             ////////////////////////////////////////////////////////////////////////////////////////////////////////////
             $this->vneseneIzgube['ogrevanje'][$mesec] = ($vneseneIzgube[$mesec] ?? 0) * $this->delezPokrivanjaEnegije;
-            $this->nepokritaEnergija['ogrevanje'][$mesec] = $vneseneIzgube[$mesec] * $this->delezPokrivanjaEnegije;
+            $this->nepokritaEnergija['ogrevanje'][$mesec] =
+                ($vneseneIzgube[$mesec] ?? 0) - $this->vneseneIzgube['ogrevanje'][$mesec];
 
             $this->toplotneIzgube['ogrevanje'][$mesec] = $Q_h_DO_l;
             $this->vracljiveIzgube['ogrevanje'][$mesec] = $Q_h_DO_l;

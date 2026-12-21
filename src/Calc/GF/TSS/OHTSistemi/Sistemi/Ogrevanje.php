@@ -81,6 +81,7 @@ class Ogrevanje extends TSSInterface
      */
     public function analiza($toplotneIzgube, OHTSistem $sistem, $cona, $okolje, $params = [])
     {
+        $this->energijaPoEnergentih = [];
         $vracljiveIzgube = $this->vrnjeneIzgubeVOgrevanje;
 
         // iteracija za vračljive izgube
@@ -98,16 +99,20 @@ class Ogrevanje extends TSSInterface
             $this->potrebnaElektricnaEnergija = [];
             $this->obnovljivaEnergija = [];
 
+            // Vzporedni prenosniki si enakomerno razdelijo skupno obremenitev.
+            $stevilo = max(1, count($this->prenosniki));
+            $vhod = array_map(fn($q) => $q / $stevilo, $cona->energijaOgrevanje);
+            $izgubePrenosnikov = [];
             foreach ($this->prenosniki as $prenosnikId) {
                 $prenosnik = array_first_callback($sistem->koncniPrenosniki, fn($p) => $p->id == $prenosnikId);
                 if (!$prenosnik) {
                     throw new \Exception(sprintf('Prenosnik ogrevanja "%s" ne obstaja', $prenosnikId));
                 }
 
-                $prenosnik->analiza($this->potrebnaEnergija, $sistem, $cona, $okolje, ['namen' => 'ogrevanje']);
+                $prenosnik->analiza($vhod, $sistem, $cona, $okolje, ['namen' => 'ogrevanje']);
 
-                $this->potrebnaEnergija =
-                    array_sum_values($this->potrebnaEnergija, $prenosnik->toplotneIzgube['ogrevanje'] ?? []);
+                $izgubePrenosnikov =
+                    array_sum_values($izgubePrenosnikov, $prenosnik->toplotneIzgube['ogrevanje'] ?? []);
                 $this->potrebnaElektricnaEnergija =
                     array_sum_values(
                         $this->potrebnaElektricnaEnergija,
@@ -119,6 +124,8 @@ class Ogrevanje extends TSSInterface
                 $vracljiveIzgube =
                     array_sum_values($vracljiveIzgube, $prenosnik->vracljiveIzgubeAux['ogrevanje'] ?? []);
             }
+
+            $this->potrebnaEnergija = array_sum_values($this->potrebnaEnergija, $izgubePrenosnikov);
 
             foreach ($this->razvodi as $razvodId) {
                 $razvod = array_first_callback($sistem->razvodi, fn($r) => $r->id == $razvodId);
@@ -166,13 +173,15 @@ class Ogrevanje extends TSSInterface
                 );
             }
 
+            $nepokritaEnergija = $this->potrebnaEnergija;
             foreach ($this->generatorji as $generatorId) {
                 $generator = array_first_callback($sistem->generatorji, fn($g) => $g->id == $generatorId);
                 if (!$generator) {
                     throw new \Exception(sprintf('Generator "%s" ne obstaja', $generatorId));
                 }
 
-                $generator->analiza($this->potrebnaEnergija, $sistem, $cona, $okolje, ['namen' => 'ogrevanje']);
+                $generator->analiza($nepokritaEnergija, $sistem, $cona, $okolje, ['namen' => 'ogrevanje']);
+                $nepokritaEnergija = $generator->nepokritaEnergija['ogrevanje'] ?? array_fill(0, 12, 0.0);
 
                 $this->potrebnaEnergija =
                     array_sum_values($this->potrebnaEnergija, $generator->toplotneIzgube['ogrevanje']);

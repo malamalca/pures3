@@ -8,6 +8,12 @@
             "id": {"type": "string"},
             "naziv": {"type": "string"},
             "vrsta": {"enum": ["okno", "vrata"]},
+            "R": {
+                "oneOf": [
+                    {"type": "array", "items": {"type": "number"}, "minItems": 1},
+                    {"type": "object", "additionalProperties": {"type": "number"}, "minProperties": 1}
+                ]
+            },
             "Rw" : {"type": "number"},
             "C" : {"type": "number"},
             "Ctr" : {"type": "number"}

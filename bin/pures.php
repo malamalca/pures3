@@ -7,5 +7,11 @@ use App\Core\CommandRunner;
 
 // Build the runner with an application and root executable name.
 $runner = new CommandRunner();
-$status = $runner->run($argv);
-exit;
+try {
+    $runner->run($argv);
+} catch (\Throwable $e) {
+    fwrite(STDERR, $e->getMessage() . PHP_EOL);
+    exit(1);
+}
+// Zavrnjen vhod ne sme biti videti kot uspeh (izhodna koda 0).
+exit(\App\Core\Command::exitCode());

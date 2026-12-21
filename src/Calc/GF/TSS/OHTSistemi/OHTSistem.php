@@ -12,6 +12,7 @@ use App\Calc\GF\TSS\OHTSistemi\Sistemi\Ogrevanje;
 use App\Calc\GF\TSS\OHTSistemi\Sistemi\TSV;
 use App\Calc\GF\TSS\TSSSistem;
 use App\Calc\GF\TSS\TSSVrstaEnergenta;
+use App\Lib\Calc;
 
 abstract class OHTSistem extends TSSSistem
 {
@@ -40,16 +41,41 @@ abstract class OHTSistem extends TSSSistem
     public array $potrebnaElektricnaEnergija = [];
     public array $potrebnaEnergijaHlajenje = [];
 
+    /**
+     * Mesečna energija za ure delovanja generatorja hladu: QC,nd + QDHU,nd * I101 + QC,em,ls + QC,dis,ls
+     * (Excel, list C, I107); nastavi jo analiza hlajenja, preden se računa pomožna energija.
+     *
+     * @var array $energijaZaUreDelovanjaHlajenja
+     */
+    public array $energijaZaUreDelovanjaHlajenja = [];
+
     public array $obnovljivaEnergija = [];
     public array $vracljiveIzgube = [];
     public array $energijaPoEnergentih = [];
 
-    public ?Ogrevanje $ogrevanje;
-    public ?TSV $tsv;
-    public ?Hlajenje $hlajenje;
+    public ?Ogrevanje $ogrevanje = null;
+    public ?TSV $tsv = null;
+    public ?Hlajenje $hlajenje = null;
 
-    // array namenjen da se vnaša vračljiva energija iz drugih sistemov
+    /**
+     * Vračljive izgube, ki jih sistem prejme od drugih sistemov iste cone (PrenosVracljivihIzgub).
+     * Analiza jih ne spreminja, zato ponovna analiza na istem objektu ne prišteje lastnih izgub
+     * prejšnjega izračuna.
+     *
+     * @var array $prejeteVracljiveIzgubeVOgrevanje
+     */
+    public array $prejeteVracljiveIzgubeVOgrevanje = [];
+
+    // prejete izgube drugih sistemov, po analizi povečane za lastne vračljive izgube TSV
     public array $vracljiveIzgubeVOgrevanje = [];
+
+    /**
+     * Mesečna energija sistema, ki se posreduje izračunu lastne rabe fotonapetostnih sistemov (kWh):
+     * pomožna elektrika in električni pogon po odbitku toplote iz okolja oziroma odvedene toplote.
+     *
+     * @var array $energijaZaFotovoltaiko
+     */
+    public array $energijaZaFotovoltaiko = [];
 
     public float $letnaUcinkovitostOgrHlaTsv = 0;
     public float $minLetnaUcinkovitostOgrHlaTsv = 0;
@@ -148,6 +174,64 @@ abstract class OHTSistem extends TSSSistem
     abstract public function steviloUrDelovanja($mesec, $cona, $okolje): float;
 
     /**
+     * Ali generator hladu pokriva tudi energijo za razvlaževanje (Excel, list C, I101)
+     *
+     * Razvlaževanje se ne upošteva, kadar so vsi končni prenosniki hlajenja ploskovni.
+     * Brez končnih prenosnikov (npr. split sistem) se upošteva.
+     *
+     * @return bool
+     */
+    public function upostevaRazvlazevanjeHlajenja(): bool
+    {
+        if (empty($this->hlajenje) || empty($this->hlajenje->prenosniki)) {
+            return true;
+        }
+
+        foreach ($this->koncniPrenosniki as $prenosnik) {
+            if (in_array($prenosnik->id, $this->hlajenje->prenosniki, true) && $prenosnik->upostevaRazvlazevanje()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Število ur delovanja generatorja hladu na dan (Excel, list C, I107 do I109)
+     *
+     * Ure na dan se zaokrožijo navzgor (I108), mesečne ure pa so omejene na 24 × število dni (I109),
+     * zato je rezultat največ 24. Uporabljajo ga generator, razvod in končni prenosniki, da so ure
+     * delovanja vseh porabnikov enake.
+     *
+     * @param float $energija Mesečna energija za ure delovanja (kWh)
+     * @param int $mesec Mesec (0-11)
+     * @param float $nazivnaMoc Nazivna moč generatorja (kW)
+     * @return float
+     */
+    public static function urDelovanjaHlajenjaNaDan(float $energija, int $mesec, float $nazivnaMoc): float
+    {
+        if ($energija <= 0 || $nazivnaMoc <= 0) {
+            return 0.0;
+        }
+
+        return min(24.0, ceil($energija / Calc::steviloDni($mesec) / $nazivnaMoc));
+    }
+
+    /**
+     * Mesečna potrebna energija, ki jo pokriva generator hladu: QC,nd + QDHU,nd * I101 (kWh)
+     *
+     * @param \stdClass $cona Podatki cone
+     * @param int $mesec Mesec (0-11)
+     * @return float
+     */
+    public function energijaHlajenjaZaGenerator($cona, $mesec): float
+    {
+        $razvlazevanje = $this->upostevaRazvlazevanjeHlajenja() ? ($cona->energijaRazvlazevanje[$mesec] ?? 0) : 0;
+
+        return $cona->energijaHlajenje[$mesec] + $razvlazevanje;
+    }
+
+    /**
      * Glavna metoda za analizo ogrevalnega sistema
      *
      * @param \stdClass $cona Podatki cone
@@ -161,6 +245,10 @@ abstract class OHTSistem extends TSSSistem
         $this->potrebnaEnergija = [];
         $this->potrebnaElektricnaEnergija = [];
         $this->obnovljivaEnergija = [];
+        $this->energijaZaFotovoltaiko = [];
+
+        // izhodišče so vedno prejete izgube drugih sistemov, ne rezultat morebitne prejšnje analize
+        $this->vracljiveIzgubeVOgrevanje = $this->prejeteVracljiveIzgubeVOgrevanje;
 
         $this->podsistemi = [];
 
@@ -172,7 +260,9 @@ abstract class OHTSistem extends TSSSistem
             $skupnaDovedenaEnergijaOgrHlaTsv += $cona->skupnaEnergijaTSV;
 
             $this->tsv->analiza([], $this, $cona, $okolje);
-            $this->vracljiveIzgubeVOgrevanje = $this->tsv->vracljiveIzgubeVOgrevanje;
+            // prejete izgube (sistemi samo za TSV v isti coni, PrenosVracljivihIzgub) + lastne izgube TSV
+            $this->vracljiveIzgubeVOgrevanje =
+                array_sum_values($this->vracljiveIzgubeVOgrevanje, $this->tsv->vracljiveIzgubeVOgrevanje);
 
             $this->potrebnaEnergija =
                 array_sum_values($this->potrebnaEnergija, $this->tsv->potrebnaEnergija);
@@ -249,12 +339,23 @@ abstract class OHTSistem extends TSSSistem
                 array_sum_values($this->potrebnaElektricnaEnergija, $this->hlajenje->potrebnaElektricnaEnergija);
 
             // obnovljivaEnergija hlajenja je odvedena toplota (notranji odbitek), ne obnovljiv vir iz okolja:
-            // v obnovljivaEnergija sistema se zato ne prišteva
+            // v obnovljivaEnergija sistema se zato ne prišteva, za fotovoltaiko pa se odšteje spodaj
 
             foreach ($this->hlajenje->energijaPoEnergentih as $energentId => $energija) {
                 if ($energija != 0) {
                     $this->energijaPoEnergentih[$energentId] =
                         ($this->energijaPoEnergentih[$energentId] ?? 0) + $energija;
+                }
+            }
+        }
+
+        // Pomožna elektrika vseh sistemov, električni pogon le pri električnem energentu.
+        $this->energijaZaFotovoltaiko = $this->potrebnaElektricnaEnergija;
+        if ($this->energent === TSSVrstaEnergenta::Elektrika) {
+            foreach ([$this->ogrevanje, $this->tsv, $this->hlajenje] as $namen) {
+                if ($namen !== null) {
+                    $pogon = array_subtract_values($namen->potrebnaEnergija, $namen->obnovljivaEnergija);
+                    $this->energijaZaFotovoltaiko = array_sum_values($this->energijaZaFotovoltaiko, $pogon);
                 }
             }
         }

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji;
 
+use App\Calc\GF\TSS\OHTSistemi\OHTSistem;
+use App\Calc\GF\TSS\OHTSistemi\Podsistemi\Generatorji\Izracuni\KorekcijaEER;
 use App\Calc\GF\TSS\TSSPorociloNiz;
 use App\Calc\GF\TSS\TSSPorociloPodatek;
 use App\Lib\Calc;
@@ -99,9 +101,11 @@ class SplitSistemKlima extends Generator
             $stDni = Calc::steviloDni($mesec);
             $stUr = 24 * $stDni;
 
-            $potrebnaEnergija = $cona->energijaHlajenje[$mesec] + $cona->energijaRazvlazevanje[$mesec];
+            $potrebnaEnergija = $cona->energijaHlajenje[$mesec] + ($cona->energijaRazvlazevanje[$mesec] ?? 0);
 
-            $this->stUrDelovanjaNaDan[$mesec] = ceil($potrebnaEnergija / $stDni / $this->nazivnaMoc);
+            // največ 24 ur na dan (enako kot pri hladilnem kompresorju, Excel, list C, I109)
+            $this->stUrDelovanjaNaDan[$mesec] =
+                OHTSistem::urDelovanjaHlajenjaNaDan((float)$potrebnaEnergija, $mesec, (float)$this->nazivnaMoc);
 
             // t_C_gen_op_m
             $stUrNaMesec = $this->stUrDelovanjaNaDan[$mesec] * $stDni;
@@ -116,30 +120,16 @@ class SplitSistemKlima extends Generator
                 }
                 $f_C_pl_k = $this->faktorRac[$this->vrstaIdx][$this->vrstaRegulacije][$idx];
 
-                //$a0 = 1;
-                //$a1 = 0;
-                //$a2 = 0;
-                //$f_hr_pl = $a0 + $a1 * $TizhodnegaZraka + $a2 * pow($TizhodnegaZraka, 2);
-                //$PLV = $f_C_pl_k * $f_hr_pl * 1 * 1;
+                $this->korekcijskiFaktorEER[$mesec] = KorekcijaEER::faktor(
+                    $mesec,
+                    $this->EER,
+                    $this->TizhodnegaZraka - $this->deltaTnaUparjalniku,
+                    $okolje->zunanjaT[$mesec] + $this->deltaTnaKondenzatorju,
+                    $this->TnaIzstopuIzUparjalnika - $this->deltaTnaUparjalniku,
+                    $this->TzaHlajenjeKondenzatorja + $this->deltaTnaKondenzatorju
+                );
 
-                // f_EER_corr
-                $this->korekcijskiFaktorEER[$mesec] =
-                    (273.15 + $this->TizhodnegaZraka - $this->deltaTnaUparjalniku) /
-                        (
-                            (273.15 + $okolje->zunanjaT[$mesec] + $this->deltaTnaKondenzatorju) -
-                            (273.15 + $this->TizhodnegaZraka - $this->deltaTnaUparjalniku)
-                        )
-                    /
-                    (
-                        (273.15 + $this->TnaIzstopuIzUparjalnika - $this->deltaTnaUparjalniku) /
-                        (
-                            (273.15 + $this->TzaHlajenjeKondenzatorja + $this->deltaTnaKondenzatorju) -
-                            (273.15 + $this->TnaIzstopuIzUparjalnika - $this->deltaTnaUparjalniku)
-                        )
-                    );
-
-                $E_C_gen_el_in =
-                    ($cona->energijaHlajenje[$mesec] + $cona->energijaRazvlazevanje[$mesec]) /
+                $E_C_gen_el_in = $potrebnaEnergija /
                     ($this->korekcijskiFaktorEER[$mesec] * $this->EER * $f_C_pl_k);
             } else {
                 $this->korekcijskiFaktorEER[$mesec] = 0;

@@ -19,10 +19,7 @@ class IzracunOdmevnegaHrupa extends Command
     {
         parent::run();
 
-        $prostori = App::loadProjectData('Hrup', $projectId, 'odmevniHrup');
-        if ($prostori === null) {
-            return;
-        }
+        $prostori = App::loadProjectData('Hrup', $projectId, 'odmevniHrup') ?? [];
         if (!is_array($prostori) || !$this->validateSchema($prostori, 'odmevniHrup', 'Hrup')) {
             throw new \InvalidArgumentException('Neveljavni vhodni podatki za odmevni hrup.');
         }

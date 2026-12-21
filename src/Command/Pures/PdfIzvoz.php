@@ -270,6 +270,10 @@ class PdfIzvoz extends Command
         }
 
         $pdf->newPage((string)$view->render('Projekti', 'kazalniki'));
+        // nezahtevna stavba kazalnikov energetske izkaznice ne izračuna
+        if (($view->get('stavba')->vrsta ?? null) != 'nezahtevna') {
+            $pdf->newPage((string)$view->render('Projekti', 'izkaznica'));
+        }
 
         $view->set('sistemi', $vsiSistemi);
         $pdf->newPage((string)$view->render('Projekti', 'snes'));

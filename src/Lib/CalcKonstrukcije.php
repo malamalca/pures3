@@ -60,7 +60,7 @@ class CalcKonstrukcije
         $totalR = $kons->Rsi + $kons->Rse;
         $totalSd = 0;
         $debelina = 0;
-        foreach ($kons->materiali as $material) {
+        foreach ($kons->materiali as $index => $material) {
             $material->R = 0;
             if (!empty($material->sifra)) {
                 if (isset(self::$library[$material->sifra])) {
@@ -81,6 +81,17 @@ class CalcKonstrukcije
                 } else {
                     throw new \Exception(sprintf('Kataloški material "%s" ne obstaja', $material->sifra));
                 }
+            }
+            // Sloj, podan samo s Sd (brez debeline), prispeva le difuzijsko upornost.
+            if (
+                (isset($material->debelina) || isset($material->lambda)) &&
+                (!isset($material->lambda) || !is_finite($material->lambda) || $material->lambda <= 0)
+            ) {
+                throw new \DomainException(sprintf(
+                    'Konstrukcija %s, sloj %s zahteva pozitivno toplotno prevodnost (lambda).',
+                    $kons->id ?? $kons->naziv ?? '?',
+                    $material->opis ?? $material->sifra ?? $index + 1
+                ));
             }
             if (isset($material->lambda) && isset($material->debelina)) {
                 $material->R = $material->debelina / $material->lambda;

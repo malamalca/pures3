@@ -57,16 +57,21 @@ class OknaVrata
             switch ($prop->getName()) {
                 case 'R':
                     if (isset($config->R)) {
-                        $Rarr = (array)json_decode((string)json_encode($config->R), true);
-                        //$this->R =
-                        if (count($Rarr) == 1) {
-                            $this->R[500] = $Rarr[500] ?? $Rarr[0];
+                        $R = (array)$config->R;
+                        if (count($R) === 1 && is_numeric($R[500] ?? $R[0] ?? null)) {
+                            $this->R = [500 => (float)($R[500] ?? $R[0])];
+                            break;
                         }
-                        if (count($Rarr) == count(Calc::FREKVENCE_TERCE)) {
-                            foreach (Calc::FREKVENCE_TERCE as $i => $fq) {
-                                $this->R[$fq] = $Rarr[$fq] ?? $Rarr[$i];
-                            }
+                        if (array_is_list($R) && count($R) === count(Calc::FREKVENCE_TERCE_RAZSIRJENE)) {
+                            $R = array_combine(Calc::FREKVENCE_TERCE_RAZSIRJENE, $R);
                         }
+                        $terce = Calc::terceVrednotenja($R);
+                        if ($terce === null) {
+                            throw new \InvalidArgumentException(
+                                "oknaVrata[$this->id].R mora vsebovati vse terce od 100 do 3150 Hz."
+                            );
+                        }
+                        $this->R = array_combine(Calc::FREKVENCE_TERCE, $terce);
                     }
                     break;
                 default:

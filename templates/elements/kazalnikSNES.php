@@ -32,7 +32,7 @@ $mejaDelez = 0.626;
 
 $korigirano = abs($kazalnik->korigirana - $kazalnik->specificna) > 0.05;
 // Puščica kaže korigirano vrednost, kadar je bil uporabljen kompenzacijski faktor
-$vrednost = $korigirano ? $kazalnik->korigirana : $kazalnik->specificna;
+$vrednost = $kazalnik->korigirana;
 
 $mejaX = $trakOdmik + $mejaDelez * $trakSirina;
 $vrednostX = $mejaX;
@@ -46,8 +46,7 @@ $vrednostX = (int)round(max(
 ));
 $mejaX = (int)round($mejaX);
 
-// Puščica je zelena le, kadar sta pod mejo tako izračunana kot korigirana vrednost
-$vrednostBarva = max($kazalnik->specificna, $kazalnik->korigirana) <= $kazalnik->meja ? '#AED361' : '#ED1C24';
+$vrednostBarva = $kazalnik->energijaUstreza ? '#AED361' : '#ED1C24';
 
 $vrsticaVisina = $px(11.3);
 $panelVrh = $px(27);

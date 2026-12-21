@@ -62,6 +62,7 @@ abstract class Generator extends TSSInterface
         $this->obnovljivaEnergija[$namen] = [];
         $this->vracljiveIzgube[$namen] = [];
         $this->vracljiveIzgubeAux[$namen] = [];
+        $this->vracljiveIzgubeTSV[$namen] = [];
 
         $this->toplotneIzgube($toplotneIzgube, $sistem, $cona, $okolje, $params);
         $this->potrebnaElektricnaEnergija($toplotneIzgube, $sistem, $cona, $okolje, $params);

@@ -2,6 +2,9 @@
     use App\Calc\Hrup\ZracniHrup\Izbire\VrstaSpoja;
     use App\Core\App;
     use App\Lib\Calc;
+
+    $meja = $locilnaKonstrukcija->minRw ?? null;
+    $ustreza = $meja === null ? null : $locilnaKonstrukcija->Rw >= $meja;
 ?>
 <p class="actions">
     <a class="button" href="<?= App::url('/hrup/projekti/view/' . $projectId) ?>">&larr; Nazaj</a>
@@ -174,12 +177,12 @@
     <tr>
         <td class="right strong w-30" colspan="1">Min. zahteva:</td>
         <td class="right strong w-15">R'<sub>min,w</sub> = </td>
-        <td class="left strong"><?= $this->numFormat($locilnaKonstrukcija->minRw, 0) ?> dB</td>
+        <td class="left strong"><?= $meja === null ? '—' : $this->numFormat($meja, 0) . ' dB' ?></td>
     </tr>
     <tr>
         <td class="right strong w-45" colspan="2">USTREZNOST:</td>
-        <td class="left strong <?= $locilnaKonstrukcija->Rw >= $locilnaKonstrukcija->minRw ? 'green' : 'red' ?>">
-            <?= $locilnaKonstrukcija->Rw >= $locilnaKonstrukcija->minRw ? 'DA' : 'NE' ?>
+        <td class="left strong <?= $ustreza === null ? '' : ($ustreza ? 'green' : 'red') ?>">
+            <?= $ustreza === null ? 'Ni določljivo' : ($ustreza ? 'DA' : 'NE') ?>
         </td>
     </tr>
 </table>

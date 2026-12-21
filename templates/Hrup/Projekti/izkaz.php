@@ -3,6 +3,10 @@
 
     use App\Calc\Hrup\ZunanjiHrup\Izbire\ObmocjeZascitePredHrupom;
     use App\Calc\Hrup\ZunanjiHrup\Izbire\VrstaKazalcevHrupa;
+    if (!isset($splosniPodatki->zunanjiHrup->kazalciHrupa)) {
+        echo '<p>Za izkaz manjkajo kazalci zunanjega hrupa.</p>';
+        return;
+    }
 ?>
 <p class="actions">
     <a class="button" href="<?= App::url('/hrup/projekti/view/' . $projectId) ?>">&larr; Nazaj</a>
@@ -86,10 +90,10 @@
         <td>izmerjenih ali izračunanih ravni hrupa v okolju
     </tr>
 </table>
-<p>Merodajni kazalci hrupa v okolju, uporabljeni v izračunu zvočne izolirnosti ovoja stavbe:</p>
+<p>Kazalci hrupa v okolju. Za izračun izolirnosti velja zunanja raven, vnesena za posamezni prostor.</p>
 <table border="2" cellpadding="3" width="50%">
 <?php
-    if (isset($splosniPodatki->zunanjiHrup->vrednostiHrupa)) {
+    if ($splosniPodatki->zunanjiHrup->kazalciHrupa === 'lastni') {
 ?>
         <tr>
 <?php
@@ -104,7 +108,7 @@
 <?php
         foreach ($splosniPodatki->zunanjiHrup->vrednostiHrupa as $oznaka => $vrednost) {
 ?>
-            <td class="w-50 center strong"><?= $vrednost ?></td>
+            <td class="w-50 center strong"><?= h($vrednost) ?></td>
 <?php
         }
 ?>
@@ -157,7 +161,7 @@
     ?>
     <tr>
         <td class="w-10"><?= h($prostor->id) ?></td>
-        <td class="w-30"><?= h($prostor->naziv) ?></td>
+        <td class="w-30"><?= h($prostor->naziv) ?><br />L<sub>zunaj</sub> = <?= h($prostor->Lzunaj) ?> dBA</td>
         <td class="w-10 center" style="border-right: dashed 1px" class="nowrap">
             L<sub>notri</sub>&nbsp;[dBA]<br />
             R'<sub>s,w</sub>&nbsp;[dB]
@@ -259,7 +263,7 @@
         <td class="w-10"><?= h($locilnaKonstrukcija->id) ?></td>
         <td class="w-30"><?= h($locilnaKonstrukcija->naziv) ?></td>
         <td class="w-10 center" style="border-right: dashed 1px">R'<sub>w</sub> [dB]</td>
-        <td class="w-10 center strong"><?= $this->numFormat($locilnaKonstrukcija->minRw, 0) ?></td>
+        <td class="w-10 center strong"><?= isset($locilnaKonstrukcija->minRw) ? $this->numFormat($locilnaKonstrukcija->minRw, 0) : 'Ni določljivo' ?></td>
         <td class="w-20 center strong"><?= $this->numFormat($locilnaKonstrukcija->Rw, 0) ?></td>
         <td class="w-10 center" style="border-right: dashed 1px">&nbsp;</td>
         <td class="w-10 center">&nbsp;</td>
@@ -327,7 +331,7 @@
     <tr>
         <td class="w-10"><?= h($line->id) ?></td>
         <td class="w-30"><?= h($line->naziv) ?></td>
-        <td class="w-10 center" style="border-right: dashed 1px"><?= $line->enota ?></td>
+        <td class="w-10 center" style="border-right: dashed 1px"><?= h($line->enota) ?></td>
         <td class="w-10 center strong"><?= $line->projektnaVrednost === null ? '—' : $this->numFormat($line->projektnaVrednost, 2) ?></td>
         <td class="w-20 center strong">
             <?= $line->izracunanaVrednost === null ? '—' : $this->numFormat($line->izracunanaVrednost, 2) ?>
@@ -385,9 +389,9 @@
     <tr>
         <td class="w-10"><?= h($line->id) ?></td>
         <td class="w-30"><?= h($line->naziv) ?></td>
-        <td class="w-10 center" style="border-right: dashed 1px"><?= $line->enota ?></td>
+        <td class="w-10 center" style="border-right: dashed 1px"><?= h($line->enota) ?></td>
         <td class="w-10 center strong"><?= $this->numFormat($line->projektnaVrednost, 0) ?></td>
-        <td class="w-20 center strong"><?= $this->numFormat($line->izracunanaVrednost, 0) ?></td>
+        <td class="w-20 center strong"><?= isset($line->izracunanaVrednost) ? $this->numFormat($line->izracunanaVrednost, 0) : '—' ?></td>
         <td class="w-10 center" style="border-right: dashed 1px">&nbsp;</td>
         <td class="w-10 center">&nbsp;</td>
     </tr>

@@ -80,6 +80,7 @@ class ManjzahtevnaStavba extends Stavba
     public float $dovoljenaKorigiranaSpecificnaPrimarnaEnergija = 75;
 
     public array $energijaTSSPoEnergentih = [];
+    public float $pomoznaElektrikaOHT = 0;
 
     // PURES-3, 12. člen, 4. odstavek: povprečna letna učinkovitost sistema za proizvodnjo in oskrbo
     // s toploto v stavbi (TSG-1-004:2022, pojem 46: ogrevanje, priprava TSV in toplotno gnan
@@ -164,7 +165,7 @@ class ManjzahtevnaStavba extends Stavba
     public function analizaTSS()
     {
         $utezenaDovedenaEnergijaOgrHlaTsv = 0;
-        $skupnaPotrebnaElektricnaEnergijaOgrHlaTsv = 0;
+        $this->pomoznaElektrikaOHT = 0;
         $koristnaToplotaOgrHlaTsv = [];
         $minUcinkovitostiSistemov = [];
         $conePoId = [];
@@ -174,6 +175,9 @@ class ManjzahtevnaStavba extends Stavba
         $faktorjiUjemanja = [];
 
         foreach ($this->sistemi as $sistem) {
+            if (($sistem->tss ?? null) === 'oht') {
+                $this->pomoznaElektrikaOHT += array_sum($sistem->potrebnaElektricnaEnergija ?? []);
+            }
             // PURES-3, 14. člen, 3. odstavek: oddaljeni sistem OVE z lastniškim ali solastniškim deležem
             // se upošteva le pri dokazovanju ROVEmin; E_Ptot,an zajema le energijo v, na, ob stavbi
             // ali v njeni neposredni bližini (TSG-1-004:2022, t. 9.2).
@@ -207,9 +211,6 @@ class ManjzahtevnaStavba extends Stavba
                 if (isset($sistem->tsv)) {
                     $koristnaToplotaOgrHlaTsv['tsv'][$idCone] = $cona !== null ?
                         $cona->skupnaEnergijaTSV : $this->skupnaEnergijaTSV;
-                }
-                if (!empty($sistem->potrebnaElektricnaEnergija)) {
-                    $skupnaPotrebnaElektricnaEnergijaOgrHlaTsv += array_sum($sistem->potrebnaElektricnaEnergija);
                 }
                 // Imenovalec vzamem iz sistema, ker ta vsota ne vsebuje energije za hlajenje,
                 // medtem ko energijaPoEnergentih zajema vse namene sistema skupaj.

@@ -474,17 +474,39 @@
             "type": "object",
             "required": ["id", "vrsta"],
             "oneOf": [
-                {"properties": {"vrsta": {"enum": ["radiatorji"]}}, "required": ["vrsta", "namestitev"]},
-                {"properties": {"vrsta": {"enum": ["ploskovnaOgrevala"]}}, "required": ["vrsta", "sistem", "izolacija"]},
                 {
-                    "properties": {"vrsta": {"enum": ["konvektorji", "toplozracniPrenosnik", "elektricnoOgrevalo", "pecNaDrva", "hladilniStenskiKonvektor", "hladilniStropniKonvektor"]}},
+                    "properties": {"vrsta": {"enum": ["radiatorji"]}, "regulacijaTemperature": {"enum": ["centralna", "referencniProstor", "P-krmilnik", "PI-krmilnik", "PI-krmilnikZOptimizacijo"]}},
+                    "required": ["vrsta", "namestitev"]
+                },
+                {
+                    "properties": {"vrsta": {"enum": ["ploskovnaOgrevala"]}, "sistem": {"enum": ["talno_mokri", "talno_suhi", "talno_suhiTankaObloga", "stensko", "stropno"]}, "regulacijaTemperature": {"enum": ["centralna", "referencniProstor", "P-krmilnik", "PI-krmilnik", "PI-krmilnikZOptimizacijo"]}},
+                    "required": ["vrsta", "sistem", "izolacija"]
+                },
+                {
+                    "properties": {"vrsta": {"enum": ["ploskovnoHlajenje"]}, "sistem": {"enum": ["talno", "stensko", "stropno"]}, "regulacijaTemperature": {"enum": ["centralna", "referencniProstor", "P-krmilnik", "PI-krmilnik", "PI-krmilnikZOptimizacijo", "sobniTermostat"]}},
+                    "required": ["vrsta", "sistem"]
+                },
+                {
+                    "properties": {"vrsta": {"enum": ["konvektorji", "toplozracniPrenosnik"]}, "regulacijaTemperature": {"enum": ["centralna", "referencniProstor", "P-krmilnik", "PI-krmilnik", "PI-krmilnikZOptimizacijo"]}},
                     "required": ["vrsta"]
+                },
+                {
+                    "properties": {"vrsta": {"enum": ["hladilniStenskiKonvektor", "hladilniStropniKonvektor"]}, "regulacijaTemperature": {"enum": ["centralna", "referencniProstor", "P-krmilnik", "PI-krmilnik", "PI-krmilnikZOptimizacijo", "sobniTermostat"]}},
+                    "required": ["vrsta"]
+                },
+                {
+                    "properties": {"vrsta": {"enum": ["elektricnoOgrevalo"]}, "regulacijaTemperature": {"enum": ["P-krmilnik", "PI-krmilnik"]}},
+                    "required": ["vrsta", "regulacijaTemperature"]
+                },
+                {
+                    "properties": {"vrsta": {"enum": ["pecNaDrva"]}, "regulacijaTemperature": {"enum": ["termostatNaPeci", "sobniTermostat"]}},
+                    "required": ["vrsta", "regulacijaTemperature"]
                 }
             ],
             "properties": {
                 "id": {"type": "string", "title": "Id končnega prenosnika"},
                 "vrsta": {
-                    "enum": ["radiatorji", "konvektorji", "ploskovnaOgrevala", "toplozracniPrenosnik", "elektricnoOgrevalo", "pecNaDrva", "hladilniStenskiKonvektor", "hladilniStropniKonvektor"],
+                    "enum": ["radiatorji", "konvektorji", "ploskovnaOgrevala", "toplozracniPrenosnik", "elektricnoOgrevalo", "pecNaDrva", "hladilniStenskiKonvektor", "hladilniStropniKonvektor", "ploskovnoHlajenje"],
                     "title": "Vrsta končnega prenosnika"
                 },
                 "stevilo": {
@@ -496,7 +518,7 @@
                 "regulacijaTemperature": {
                     "enum": ["centralna", "referencniProstor", "P-krmilnik", "PI-krmilnik", "PI-krmilnikZOptimizacijo", "termostatNaPeci", "sobniTermostat"],
                     "title": "Vrsta regulacije temperature",
-                    "description": "Privzeta vrednost je centralna regulacija. Vrednosti \"termostatNaPeci\" in \"sobniTermostat\" sta namenjeni samo peči na drva, pri električnem ogrevalu sta dovoljeni samo \"P-krmilnik\" in \"PI-krmilnik\", pri toplozračnem prenosniku pa ostalih pet vrednosti."
+                    "description": "Privzeta vrednost je centralna regulacija. Vrednost \"termostatNaPeci\" je namenjena samo peči na drva, \"sobniTermostat\" peči na drva in hladilnim prenosnikom (konvektorji, ploskovno hlajenje). Pri električnem ogrevalu sta dovoljeni samo \"P-krmilnik\" in \"PI-krmilnik\", pri ostalih ogrevalih pa prvih pet vrednosti. Pri električnem ogrevalu in peči na drva je podatek obvezen."
                 },
                 "hidravlicnoUravnotezenje": {
                     "enum": ["neuravnotezeno", "staticnoKoncnihPrenosnikov", "staticnoDviznihVodov", "dinamicnoPolnaObremenitev", "dinamicnoDelnaObremenitev"],
@@ -509,9 +531,9 @@
                     "description": "Obvezen podatek radiatorjev."
                 },
                 "sistem": {
-                    "enum": ["talno_mokri", "talno_suhi", "talno_suhiTankaObloga", "stensko", "stropno", "stopno"],
-                    "title": "Sistem ploskovnih ogreval",
-                    "description": "Obvezen podatek ploskovnih ogreval. Vrednost \"stopno\" je stara (napačna) oblika za \"stropno\" in je dovoljena zaradi združljivosti."
+                    "enum": ["talno_mokri", "talno_suhi", "talno_suhiTankaObloga", "talno", "stensko", "stropno"],
+                    "title": "Sistem ploskovnih ogreval oz. ploskovnega hlajenja",
+                    "description": "Obvezen podatek ploskovnih ogreval (talno_mokri, talno_suhi, talno_suhiTankaObloga, stensko, stropno) in ploskovnega hlajenja (talno, stensko, stropno)."
                 },
                 "izolacija": {
                     "enum": ["brez", "min", "100%"],

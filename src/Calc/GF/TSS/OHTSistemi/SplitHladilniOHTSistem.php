@@ -48,14 +48,10 @@ class SplitHladilniOHTSistem extends OHTSistem
      */
     public function steviloUrDelovanja($mesec, $cona, $okolje): float
     {
-        $stDni = Calc::steviloDni($mesec);
-        $stUr = 24 * $stDni;
-
-        // betaH - Izračun povprečnih obremenitev podsistemov
-        $povprecnaObremenitev = $cona->energijaOgrevanje[$mesec] / ($this->standardnaMoc($cona, $okolje) * $stUr);
-
-        $ret = $stUr * ($povprecnaObremenitev > 0.05 ? 1 : $povprecnaObremenitev / 0.05);
-
-        return $ret;
+        return Calc::steviloDni($mesec) * self::urDelovanjaHlajenjaNaDan(
+            $this->energijaHlajenjaZaGenerator($cona, $mesec),
+            $mesec,
+            $this->standardnaMoc($cona, $okolje)
+        );
     }
 }

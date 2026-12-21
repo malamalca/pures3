@@ -40,7 +40,6 @@ final class FaktorCOPToplotneCrpalkeTest extends TestCase
             'talno_suhiTankaObloga' => 0.975,
             'stensko' => 0.975,
             'stropno' => 0.975,
-            'stopno' => 0.975, // stara (napačna) oblika vhoda
         ];
         foreach ($pricakovano as $sistem => $ft) {
             $ogrevalo = new PloskovnoOgrevalo(json_decode(

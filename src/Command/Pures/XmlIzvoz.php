@@ -24,6 +24,7 @@ class XmlIzvoz extends Command
 
         $this->export($projectId);
         $this->ei($projectId);
+        $this->out('Ustvarjen je projektni izvoz xml/export.xml.', 'success');
     }
 
     /**
@@ -35,23 +36,39 @@ class XmlIzvoz extends Command
      */
     public function ei($projectId, ...$args)
     {
+        $stavba = App::loadProjectCalculation('Pures', $projectId, 'stavba');
+        $xmlFolder = App::getProjectFolder('Pures', $projectId, 'xml');
+        if (($stavba->vrsta ?? null) === 'nezahtevna') {
+            if (is_file($xmlFolder . 'ei.xml')) {
+                $prejsnji = 'ei-prejsnji-' . bin2hex(random_bytes(6)) . '.xml';
+                if (!rename($xmlFolder . 'ei.xml', $xmlFolder . $prejsnji)) {
+                    throw new \RuntimeException('Prejšnjega izvoza ei.xml ni mogoče preimenovati.');
+                }
+                $this->out("Prejšnji izvoz je shranjen kot xml/$prejsnji.", 'warning');
+            }
+            $this->out('Za nezahtevno stavbo izvoz xml/ei.xml ni bil ustvarjen.', 'warning');
+
+            return;
+        }
+        if (!in_array($stavba->vrsta ?? null, ['manjzahtevna', 'zahtevna'], true)) {
+            throw new \RuntimeException('Za izvoz EI je potreben veljaven izračun stavbe.');
+        }
         $view = new View();
         $view->set('projectId', $projectId);
         $view->set('splosniPodatki', App::loadProjectData('Pures', $projectId, 'splosniPodatki'));
         $view->set('okolje', App::loadProjectCalculation('Pures', $projectId, 'okolje'));
 
-        $stavba = App::loadProjectCalculation('Pures', $projectId, 'stavba');
         $view->set('stavba', $stavba);
         $view->set('cone', App::loadProjectCalculation('Pures', $projectId, 'cone'));
 
         $contents = $view->render('Projekti', 'ei');
 
-        $xmlFolder = App::getProjectFolder('Pures', $projectId, 'xml');
-        if (!is_dir($xmlFolder)) {
-            mkdir($xmlFolder, 0777, true);
+        if (!$contents || !(new \DOMDocument())->loadXML($contents, LIBXML_NONET)) {
+            throw new \RuntimeException('Neveljaven XML energetske izkaznice.');
         }
-
-        $result = file_put_contents($xmlFolder . 'ei.xml', $contents);
+        App::writeFile($xmlFolder . 'ei.xml', $contents);
+        $this->out('Ustvarjen je izvoz xml/ei.xml.', 'success');
+        $this->out('RefKlima je izpuščena, ker ni ločenega izračuna za referenčno klimo.', 'warning');
     }
 
     /**
@@ -66,6 +83,9 @@ class XmlIzvoz extends Command
         $export = [];
         $export['splosniPodatki'] = App::loadProjectData('Pures', $projectId, 'splosniPodatki');
         $export['cone'] = App::loadProjectData('Pures', $projectId, 'cone');
+        foreach (['netransparentne', 'transparentne'] as $vrsta) {
+            $export['konstrukcije'][$vrsta] = App::loadProjectData('Pures', $projectId, 'konstrukcije' . DS . $vrsta);
+        }
 
         $sourceFilename = App::getProjectFolder('Pures', $projectId, 'podatki') . 'tehnicnoPorocilo.md';
         if (file_exists($sourceFilename)) {
@@ -87,10 +107,9 @@ class XmlIzvoz extends Command
         $xml = $xml->saveXML();
 
         $xmlFolder = App::getProjectFolder('Pures', $projectId, 'xml');
-        if (!is_dir($xmlFolder)) {
-            mkdir($xmlFolder, 0777, true);
+        if ($xml === false) {
+            throw new \RuntimeException('Izvoz projekta v XML ni uspel.');
         }
-
-        $result = file_put_contents($xmlFolder . 'export.xml', $xml);
+        App::writeFile($xmlFolder . 'export.xml', $xml);
     }
 }

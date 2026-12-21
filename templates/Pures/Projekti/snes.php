@@ -1,4 +1,5 @@
 <?php
+    use App\Calc\GF\Stavbe\MerilaStavbe;
     use App\Calc\GF\TSS\TSSVrstaEnergenta;
     use App\Core\App;
     use App\Lib\Calc;
@@ -9,6 +10,7 @@
 
 <?php
     if ($stavba->vrsta != 'nezahtevna') {
+        $kazalnik = MerilaStavbe::snes($stavba, $refStavba ?? null);
 ?>
 <h1>Analiza sNES "<?= h($splosniPodatki->stavba->naziv) ?>"</h1>
 <table border="1">
@@ -241,19 +243,19 @@
     <tr>
         <td>Razmernik obnovljivih virov energije ROVE</td>
         <td></td>
-        <td class="center"><?= $this->numFormat($stavba->ROVE, 0) ?></td>
+        <td class="center"><?= $this->numFormat($stavba->ROVE, 2) ?></td>
     </tr>
     <tr>
         <td>Minimalni zahtevani razmernik ROVE<sub>min</sub></td>
         <td></td>
-        <td class="center"><?= $this->numFormat($stavba->minROVE, 0) ?></td>
+        <td class="center"><?= $this->numFormat($stavba->minROVE, 2) ?></td>
     </tr>
     <tr>
         <td>Ustreza minimalni zahtevi </td>
         <td></td>
         <td class="center">
-            <b class="<?= round($stavba->ROVE, 0) >= round($stavba->minROVE, 0) ? 'green' : 'red' ?>">
-            <?= round($stavba->ROVE, 0) >= round($stavba->minROVE, 0) ? 'DA' : 'NE' ?>
+            <b class="<?= $kazalnik->roveUstreza ? 'green' : 'red' ?>">
+            <?= $kazalnik->roveUstreza ? 'DA' : 'NE' ?>
             </b>
         </td>
     </tr>
@@ -318,25 +320,21 @@
     if ($stavba->vrsta == 'zahtevna') {
 ?>
     <tr>
-        <td>Specifična potrebna skupna primarna energija referenčne stavbe</td>
-        <td>E'<sub>Ptot,ref,an</sub></td>
-        <td class="center"><?= $this->numFormat($refStavba->specificnaPrimarnaEnergija, 1) ?></td>
+        <td>Korigirana specifična potrebna skupna primarna energija referenčne stavbe</td>
+        <td>E'<sub>Ptot,ref,kor,an</sub></td>
+        <td class="center"><?= $this->numFormat($kazalnik->meja, 1) ?></td>
     </tr>
     <tr>
         <td>Ustreza (DA/NE) </td>
         <td></td>
         <td class="center">
-            <b class="<?= $refStavba->specificnaPrimarnaEnergija > $stavba->korigiranaSpecificnaPrimarnaEnergija ? 'green' : 'red' ?>">
-            <?= $refStavba->specificnaPrimarnaEnergija > $stavba->korigiranaSpecificnaPrimarnaEnergija ? 'DA' : 'NE' ?>
+            <b class="<?= $kazalnik->energijaUstreza ? 'green' : 'red' ?>">
+            <?= $kazalnik->energijaUstreza ? 'DA' : 'NE' ?>
             </b>
         </td>
     </tr>
 <?php
     } else {
-        // 6. odstavek 11. člena: pri prekoračitvi Q'H,nd,dov,kor,an nad 20 % kompenzacija z YH,nd ni
-        // dopustna, zato stavba ne ustreza ne glede na E'Ptot,kor,an (enako kot kazalniki.php)
-        $energijaUstreza = $stavba->dovoljenaKorigiranaSpecificnaPrimarnaEnergija >
-            $stavba->korigiranaSpecificnaPrimarnaEnergija && ($stavba->prekoracitevQHndDopustna ?? true);
 ?>
     <tr>
         <td>Dovoljena specifična potrebna skupna primarna energija</td>
@@ -346,17 +344,17 @@
     <tr>
         <td>Korigirana dovoljena specifična potrebna skupna primarna energija</td>
         <td>E'<sub>Ptot,kor,dov,an</sub></td>
-        <td class="center"><?= $this->numFormat($stavba->dovoljenaKorigiranaSpecificnaPrimarnaEnergija, 0) ?></td>
+        <td class="center"><?= $this->numFormat($kazalnik->meja, 1) ?></td>
     </tr>
     <tr class="noprint">
-        <td colspan="4" class="math">`E'_(P_("tot,kor,dov,an"))=X_p * X_s * E'_(P_(t ot,dov,an))=<?= $this->numFormat($stavba->X_p, 1, '.') ?>*<?= $this->numFormat($stavba->X_s, 1, '.') ?>*<?= $this->numFormat($stavba->dovoljenaSpecificnaPrimarnaEnergija, 0, '.') ?>=<?= $this->numFormat($stavba->dovoljenaKorigiranaSpecificnaPrimarnaEnergija, 0, '.') ?>`</td>
+        <td colspan="4" class="math">`E'_(P_("tot,kor,dov,an"))=X_p * X_s * E'_(P_(t ot,dov,an))=<?= $this->numFormat($stavba->X_p, 1, '.') ?>*<?= $this->numFormat($stavba->X_s, 1, '.') ?>*<?= $this->numFormat($stavba->dovoljenaSpecificnaPrimarnaEnergija, 0, '.') ?>=<?= $this->numFormat($kazalnik->meja, 0, '.') ?>`</td>
     </tr>
     <tr>
         <td>Ustreza minimalni zahtevi </td>
         <td></td>
         <td class="center">
-            <b class="<?= $energijaUstreza ? 'green' : 'red' ?>">
-            <?= $energijaUstreza ? 'DA' : 'NE' ?>
+            <b class="<?= $kazalnik->energijaUstreza ? 'green' : 'red' ?>">
+            <?= $kazalnik->energijaUstreza ? 'DA' : 'NE' ?>
             </b>
         </td>
     </tr>

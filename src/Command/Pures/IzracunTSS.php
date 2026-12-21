@@ -5,6 +5,7 @@ namespace App\Command\Pures;
 
 use App\Calc\GF\Cone\Cona;
 use App\Calc\GF\TSS\FotonapetostniSistemi\FotonapetostniSistem;
+use App\Calc\GF\TSS\OHTSistemi\PrenosVracljivihIzgub;
 use App\Calc\GF\TSS\Razsvetljava\Razsvetljava;
 use App\Calc\GF\TSS\SistemOHTFactory;
 use App\Calc\GF\TSS\SistemPrezracevanjaFactory;
@@ -54,11 +55,12 @@ class IzracunTSS extends Command
 
         ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
         $TSSSistemiPrezracevanja = App::loadProjectData('Pures', $projectId, 'TSS' . DS . 'prezracevanje') ?? [];
+        $TSSSistemiPrezracevanjaOut = [];
+        $TSSReferencniSistemiPrezracevanjaOut = [];
         if (count($TSSSistemiPrezracevanja) > 0) {
             if (!$this->validateSchema(json: $TSSSistemiPrezracevanja, schema: 'prezracevanje', area: 'Pures')) {
                 throw new \Exception('Napake v opisu TSS Prezračevanje.');
             }
-            $TSSSistemiPrezracevanjaOut = [];
             foreach ($TSSSistemiPrezracevanja as $sistem) {
                 $cona = array_first_callback($cone, fn($cona) => $cona->id == $sistem->idCone);
                 if (!$cona) {
@@ -72,11 +74,8 @@ class IzracunTSS extends Command
 
                 $TSSSistemiPrezracevanjaOut[] = $prezracevalniSistem->export();
             }
-            App::saveProjectCalculation('Pures', $projectId, 'TSS' . DS . 'prezracevanje', $TSSSistemiPrezracevanjaOut);
-
             // za referenčno stavbo
             if ($splosniPodatki->stavba->vrsta == 'zahtevna') {
-                $TSSReferencniSistemiPrezracevanjaOut = [];
                 foreach ($referencneCone as $cona) {
                     $conaClass = new Cona(null, $cona, ['leto' => $letoProjekta]);
                     $refSistemi = $conaClass->referencniTSS('prezracevanje');
@@ -93,22 +92,17 @@ class IzracunTSS extends Command
                         $TSSReferencniSistemiPrezracevanjaOut[] = $referencniPrezracevalniSistem->export();
                     }
                 }
-                App::saveProjectCalculation(
-                    'Pures',
-                    $projectId,
-                    'Ref' . DS . 'TSS' . DS . 'prezracevanje',
-                    $TSSReferencniSistemiPrezracevanjaOut
-                );
             }
         }
 
         ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
         $TSSSistemiRazsvetljava = App::loadProjectData('Pures', $projectId, 'TSS' . DS . 'razsvetljava') ?? [];
+        $TSSSistemiRazsvetljavaOut = [];
+        $TSSReferencniSistemiRazsvetljavaOut = [];
         if (count($TSSSistemiRazsvetljava) > 0) {
             if (!$this->validateSchema(json: $TSSSistemiRazsvetljava, schema: 'razsvetljava', area: 'Pures')) {
                 throw new \Exception('Napake v opisu TSS Razsvetljava.');
             }
-            $TSSSistemiRazsvetljavaOut = [];
             foreach ($TSSSistemiRazsvetljava as $sistem) {
                 $cona = array_first_callback($cone, fn($cona) => $cona->id == $sistem->idCone);
                 if (!$cona) {
@@ -123,11 +117,8 @@ class IzracunTSS extends Command
 
                 $TSSSistemiRazsvetljavaOut[] = $razsvetljava->export();
             }
-            App::saveProjectCalculation('Pures', $projectId, 'TSS' . DS . 'razsvetljava', $TSSSistemiRazsvetljavaOut);
-
             // za referenčno stavbo
             if ($splosniPodatki->stavba->vrsta == 'zahtevna') {
-                $TSSReferencniSistemiRazsvetljavaOut = [];
                 foreach ($referencneCone as $cona) {
                     $conaClass = new Cona(null, $cona, ['leto' => $letoProjekta]);
                     $refSistemi = $conaClass->referencniTSS('razsvetljava');
@@ -141,24 +132,20 @@ class IzracunTSS extends Command
                         $TSSReferencniSistemiRazsvetljavaOut[] = $referencnaRazsvetljava->export();
                     }
                 }
-                App::saveProjectCalculation(
-                    'Pures',
-                    $projectId,
-                    'Ref' . DS . 'TSS' . DS . 'razsvetljava',
-                    $TSSReferencniSistemiRazsvetljavaOut
-                );
             }
         }
 
         ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
         $TSSSistemiOHT = App::loadProjectData('Pures', $projectId, 'TSS' . DS . 'ogrevanje') ?? [];
+        $TSSSistemiOHTOut = [];
+        $TSSReferencniSistemiOHTOut = [];
         if (count($TSSSistemiOHT) > 0) {
             if (!$this->validateSchema(json: $TSSSistemiOHT, schema: 'ogrevanje', area: 'Pures')) {
                 throw new \Exception('Napake v opisu TSS Ogrevanje, hlajenje in TSV.');
             }
-            $TSSSistemiOHTOut = [];
-            $vracljiveIzgubeVOgrevanje = [];
-            foreach ($TSSSistemiOHT as $sistem) {
+            // vračljive izgube TSV se prenesejo v ogrevanje tudi med ločenimi sistemi iste cone
+            $prenosIzgub = new PrenosVracljivihIzgub();
+            foreach (PrenosVracljivihIzgub::vrstniRed($TSSSistemiOHT) as $sistem) {
                 $cona = array_first_callback($cone, fn($cona) => $cona->id == $sistem->idCone);
                 if (!$cona) {
                     throw new \Exception('TSS OHT: Cona ne obstaja.');
@@ -169,150 +156,119 @@ class IzracunTSS extends Command
                     throw new \Exception(sprintf('TSS OHT: Sistem "%s" ne obstaja.', $sistem->id));
                 }
 
-                $sistemOHT->vracljiveIzgubeVOgrevanje = $vracljiveIzgubeVOgrevanje;
+                $sistemOHT->prejeteVracljiveIzgubeVOgrevanje = $prenosIzgub->zaSistem($sistem->idCone);
                 $sistemOHT->analiza($cona, $okolje);
 
-                $vracljiveIzgubeVOgrevanje = $sistemOHT->vracljiveIzgubeVOgrevanje;
-
-                $elektrikaPoConah[$sistemOHT->idCone] = array_sum_values(
-                    $elektrikaPoConah[$sistemOHT->idCone],
-                    $sistemOHT->potrebnaElektricnaEnergija
+                $prenosIzgub->poSistemu(
+                    $sistem->idCone,
+                    !empty($sistem->ogrevanje),
+                    $sistemOHT->vracljiveIzgubeVOgrevanje
                 );
 
-                $elektrikaPoConah[$sistemOHT->idCone] =
-                    array_sum_values(
-                        $elektrikaPoConah[$sistemOHT->idCone],
-                        array_subtract_values(
-                            $sistemOHT->potrebnaEnergija,
-                            $sistemOHT->obnovljivaEnergija
-                        )
-                    );
+                // brez odvedene toplote hlajenja, ki ni električna energija (OHTSistem::$energijaZaFotovoltaiko)
+                $elektrikaPoConah[$sistemOHT->idCone] = array_sum_values(
+                    $elektrikaPoConah[$sistemOHT->idCone],
+                    $sistemOHT->energijaZaFotovoltaiko
+                );
 
-                $TSSSistemiOHTOut[] = $sistemOHT->export();
+                $TSSSistemiOHTOut[array_search($sistem, $TSSSistemiOHT, true)] = $sistemOHT->export();
             }
-
-            App::saveProjectCalculation('Pures', $projectId, 'TSS' . DS . 'ogrevanje', $TSSSistemiOHTOut);
+            // izhod v vrstnem redu vhoda
+            ksort($TSSSistemiOHTOut);
+            $TSSSistemiOHTOut = array_values($TSSSistemiOHTOut);
 
             // za referenčno stavbo
             if ($splosniPodatki->stavba->vrsta == 'zahtevna') {
-                $TSSReferencniSistemiOHTOut = [];
                 foreach ($referencneCone as $cona) {
-                    $vracljiveIzgubeVOgrevanje = [];
+                    $prenosRefIzgub = new PrenosVracljivihIzgub();
 
                     $conaClass = new Cona(null, $cona, ['leto' => $letoProjekta]);
                     $refTSSSistemiOHT = $conaClass->referencniTSS('OHT');
 
-                    foreach ($refTSSSistemiOHT as $refSistemOHT) {
+                    foreach (PrenosVracljivihIzgub::vrstniRed($refTSSSistemiOHT) as $refSistemOHT) {
                         $referencniSistemOHT = SistemOHTFactory::create($refSistemOHT->vrsta, $refSistemOHT, true);
 
-                        $refSistemOHT->vracljiveIzgubeVOgrevanje = $vracljiveIzgubeVOgrevanje;
+                        $referencniSistemOHT->prejeteVracljiveIzgubeVOgrevanje = $prenosRefIzgub->zaSistem($cona->id);
                         $referencniSistemOHT->analiza($cona, $okolje);
-                        $vracljiveIzgubeVOgrevanje = $referencniSistemOHT->vracljiveIzgubeVOgrevanje;
+                        $prenosRefIzgub->poSistemu(
+                            $cona->id,
+                            !empty($refSistemOHT->ogrevanje),
+                            $referencniSistemOHT->vracljiveIzgubeVOgrevanje
+                        );
 
                         $elektrikaPoReferencnihConah[$refSistemOHT->idCone] = array_sum_values(
                             $elektrikaPoReferencnihConah[$refSistemOHT->idCone],
-                            $referencniSistemOHT->potrebnaElektricnaEnergija
+                            $referencniSistemOHT->energijaZaFotovoltaiko
                         );
-                        $elektrikaPoReferencnihConah[$refSistemOHT->idCone] =
-                            array_sum_values(
-                                $elektrikaPoReferencnihConah[$refSistemOHT->idCone],
-                                array_subtract_values(
-                                    $referencniSistemOHT->potrebnaEnergija,
-                                    $referencniSistemOHT->obnovljivaEnergija
-                                )
-                            );
 
                         $TSSReferencniSistemiOHTOut[] = $referencniSistemOHT->export();
                     }
                 }
-                App::saveProjectCalculation(
-                    'Pures',
-                    $projectId,
-                    'Ref' . DS . 'TSS' . DS . 'ogrevanje',
-                    $TSSReferencniSistemiOHTOut
-                );
             }
         }
 
         ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
         $TSSFotonapetostniSistemi = App::loadProjectData('Pures', $projectId, 'TSS' . DS . 'fotovoltaika') ?? [];
-        if (count($TSSFotonapetostniSistemi) > 0) {
-            if (!$this->validateSchema(json: $TSSFotonapetostniSistemi, schema: 'fotovoltaika', area: 'Pures')) {
-                return;
-            }
-
-            $TSSFotonapetostniSistemiOut = [];
-            $celotnaElektrikaVsehCon = [];
-            foreach ($elektrikaPoConah as $conaId => $conaElektrika) {
-                $celotnaElektrikaVsehCon = array_sum_values($celotnaElektrikaVsehCon, $conaElektrika);
-            }
-            foreach ($TSSFotonapetostniSistemi as $sistem) {
-                $fotonapetostniSistem = new FotonapetostniSistem($sistem);
-                $fotonapetostniSistem->analiza($celotnaElektrikaVsehCon, $okolje);
-
-                $sistem->energijaPoEnergentih = $fotonapetostniSistem->energijaPoEnergentih;
-
-                // odštej v stavbi porabljeno energijo tega fotonapetostnega sistema, da se zmanjša
-                // potrebna električna energija za naslednji fotonapetostni sistem (če jih je več)
-                array_subtract_values($celotnaElektrikaVsehCon, $fotonapetostniSistem->porabljenaEnergija);
-                array_walk(
-                    $celotnaElektrikaVsehCon,
-                    function ($potrebnaEnergija, $mesec) use ($celotnaElektrikaVsehCon) {
-                        if ($potrebnaEnergija < 0) {
-                            $celotnaElektrikaVsehCon[$mesec] = 0;
-                        }
-                    }
-                );
-
-                $TSSFotonapetostniSistemiOut[] = $fotonapetostniSistem;
-            }
-            App::saveProjectCalculation('Pures', $projectId, 'TSS' . DS . 'fotovoltaika', $TSSFotonapetostniSistemiOut);
+        if ($TSSFotonapetostniSistemi && !$this->validateSchema($TSSFotonapetostniSistemi, 'fotovoltaika')) {
+            return;
         }
 
-        // za referenčno stavbo
+        $refTSSFotonapetostniSistemi = [];
         if ($splosniPodatki->stavba->vrsta == 'zahtevna') {
-            $TSSReferencniFotonapetostniSistemiOHTOut = [];
-            $celotnaElektrikaVsehReferencnihCon = [];
-            foreach ($elektrikaPoReferencnihConah as $refConaId => $refConaElektrika) {
-                $celotnaElektrikaVsehReferencnihCon = array_sum_values(
-                    $celotnaElektrikaVsehReferencnihCon,
-                    $refConaElektrika
-                );
+            // Vsaka namembnost prispeva module glede na svojo površino. Breme je skupno.
+            foreach ($referencneCone as $cona) {
+                $conaClass = new Cona(null, $cona, ['leto' => $letoProjekta]);
+                foreach ($conaClass->referencniTSS('fotovoltaika') as $refSistem) {
+                    $refTSSFotonapetostniSistemi[] = $refSistem;
+                }
             }
-
-            $conaClass = new Cona(null, $referencneCone[0], ['leto' => $letoProjekta]);
-            $refTSSFotonapetostniSistemi = $conaClass->referencniTSS('fotovoltaika');
-
-            foreach ($refTSSFotonapetostniSistemi as $refSistem) {
-                $refFotonapetostniSistem = new FotonapetostniSistem($refSistem, true);
-                $refFotonapetostniSistem->analiza($celotnaElektrikaVsehReferencnihCon, $okolje);
-
-                $refSistem->energijaPoEnergentih = $refFotonapetostniSistem->energijaPoEnergentih;
-
-                // odštej v stavbi porabljeno energijo tega fotonapetostnega sistema, da se zmanjša
-                // potrebna električna energija za naslednji fotonapetostni sistem (če jih je več)
-                array_subtract_values(
-                    $celotnaElektrikaVsehReferencnihCon,
-                    $refFotonapetostniSistem->porabljenaEnergija
-                );
-                array_walk(
-                    $celotnaElektrikaVsehReferencnihCon,
-                    function ($potrebnaEnergija, $mesec) use ($celotnaElektrikaVsehReferencnihCon) {
-                        if ($potrebnaEnergija < 0) {
-                            $celotnaElektrikaVsehReferencnihCon[$mesec] = 0;
-                        }
-                    }
-                );
-
-                $TSSReferencniFotonapetostniSistemiOHTOut[] = $refFotonapetostniSistem;
-            }
-
-            App::saveProjectCalculation(
-                'Pures',
-                $projectId,
-                'Ref' . DS . 'TSS' . DS . 'fotovoltaika',
-                $TSSReferencniFotonapetostniSistemiOHTOut
-            );
+            usort($refTSSFotonapetostniSistemi, fn($a, $b) => strcmp($a->idCone, $b->idCone));
         }
+
+        // Po uspešni analizi zapiši vse skupine, tudi prazne sezname po odstranitvi sistema.
+        $skupine = [
+            'prezracevanje' => [$TSSSistemiPrezracevanjaOut, $TSSReferencniSistemiPrezracevanjaOut],
+            'razsvetljava' => [$TSSSistemiRazsvetljavaOut, $TSSReferencniSistemiRazsvetljavaOut],
+            'ogrevanje' => [$TSSSistemiOHTOut, $TSSReferencniSistemiOHTOut],
+            'fotovoltaika' => [
+                $this->fotovoltaika($TSSFotonapetostniSistemi, $elektrikaPoConah, $okolje, false),
+                $this->fotovoltaika($refTSSFotonapetostniSistemi, $elektrikaPoReferencnihConah, $okolje, true),
+            ],
+        ];
+        foreach ($skupine as $ime => [$dejanski, $referencni]) {
+            $pot = 'TSS' . DS . $ime;
+            App::saveProjectCalculation('Pures', $projectId, $pot, $dejanski);
+            if ($splosniPodatki->stavba->vrsta == 'zahtevna') {
+                App::saveProjectCalculation('Pures', $projectId, 'Ref' . DS . $pot, $referencni);
+            }
+        }
+    }
+
+    /**
+     * Za vsak fotonapetostni sistem upošteva preostalo porabo po predhodnih sistemih.
+     *
+     * @param array $sistemi Konfiguracije fotonapetostnih sistemov
+     * @param array $elektrikaPoConah Mesečna poraba elektrike po conah
+     * @param \stdClass $okolje Podatki okolja
+     * @param bool $ref Ali gre za referenčno stavbo
+     * @return \App\Calc\GF\TSS\FotonapetostniSistemi\FotonapetostniSistem[]
+     */
+    private function fotovoltaika(array $sistemi, array $elektrikaPoConah, \stdClass $okolje, bool $ref): array
+    {
+        $breme = array_fill(0, 12, 0.0);
+        ksort($elektrikaPoConah);
+        foreach ($elektrikaPoConah as $elektrika) {
+            $breme = array_sum_values($breme, $elektrika);
+        }
+
+        $rezultati = [];
+        foreach ($sistemi as $config) {
+            $sistem = new FotonapetostniSistem($config, $ref);
+            $sistem->analiza($breme, $okolje);
+            $breme = FotonapetostniSistem::preostalaPotrebnaEnergija($breme, $sistem->porabljenaEnergija);
+            $rezultati[] = $sistem;
+        }
+
+        return $rezultati;
     }
 }
