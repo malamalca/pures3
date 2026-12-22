@@ -29,8 +29,8 @@ enum VrstaLegeStavbe: string
         // 3. stavbe v mestih povprečne višine, stavbe v gozdu  e1 = 0,04  e2 = 0,01
         // Stolpec e1 velja za vetru izpostavljeno eno fasado, stolpec e2 za več izpostavljenih fasad.
         $k = [
-            VrstaIzpostavljenostiFasad::EnaFasada->getOrdinal() => [0.03, 0.03, 0.02, 0.02, 0.02, 0.01, 0.01],
-            VrstaIzpostavljenostiFasad::VecFasad->getOrdinal() => [0.1, 0.1, 0.07, 0.07, 0.07, 0.04, 0.04],
+            VrstaIzpostavljenostiFasad::EnaFasada->getOrdinal() => [0.1, 0.1, 0.07, 0.07, 0.07, 0.04, 0.04],
+            VrstaIzpostavljenostiFasad::VecFasad->getOrdinal() => [0.03, 0.03, 0.02, 0.02, 0.02, 0.01, 0.01],
         ];
 
         return $k[$zavetrovanje->getOrdinal()][$this->getOrdinal()];

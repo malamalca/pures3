@@ -28,12 +28,23 @@ class VrstaLegeStavbeTest extends TestCase
     {
         $lega = VrstaLegeStavbe::from($lega);
 
-        // vrednosti niza določata vrsti izpostavljenosti, ne imeni primerov enuma
-        $enaFasada = VrstaIzpostavljenostiFasad::from('izpostavljenaEnaFasada');
-        $vecFasad = VrstaIzpostavljenostiFasad::from('izpostavljenihVecFasad');
+        $this->assertSame($e1, $lega->koeficientVplivaVetra(VrstaIzpostavljenostiFasad::EnaFasada));
+        $this->assertSame($e2, $lega->koeficientVplivaVetra(VrstaIzpostavljenostiFasad::VecFasad));
+    }
 
-        $this->assertSame($e1, $lega->koeficientVplivaVetra($enaFasada));
-        $this->assertSame($e2, $lega->koeficientVplivaVetra($vecFasad));
+    /**
+     * @return void
+     */
+    public function testIzpostavljenostFasadIzVhodnihPodatkov(): void
+    {
+        $this->assertSame(
+            VrstaIzpostavljenostiFasad::EnaFasada,
+            VrstaIzpostavljenostiFasad::from('izpostavljenaEnaFasada')
+        );
+        $this->assertSame(
+            VrstaIzpostavljenostiFasad::VecFasad,
+            VrstaIzpostavljenostiFasad::from('izpostavljenihVecFasad')
+        );
     }
 
     /**
@@ -54,8 +65,8 @@ class VrstaLegeStavbeTest extends TestCase
      */
     public function testFaktorVetra(): void
     {
-        $this->assertSame(15, VrstaIzpostavljenostiFasad::from('izpostavljenaEnaFasada')->faktorVetra());
-        $this->assertSame(20, VrstaIzpostavljenostiFasad::from('izpostavljenihVecFasad')->faktorVetra());
+        $this->assertSame(15, VrstaIzpostavljenostiFasad::EnaFasada->faktorVetra());
+        $this->assertSame(20, VrstaIzpostavljenostiFasad::VecFasad->faktorVetra());
     }
 
     /**

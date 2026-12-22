@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace App\Calc\GF\TSS\OHTSistemi;
 
 /**
- * Prenos vračljivih izgub sistema TSV v ogrevanje med ločenimi sistemi OHT iste cone.
+ * Prenos vračljivih izgub med sistemi TSV, ogrevanja in hlajenja iste cone.
  *
  * Vračljive izgube razvoda TSV znotraj toplotnega ovoja zmanjšajo potrebno toploto, ki jo mora dati sistem
  * ogrevanja cone (SIST EN 15316, Excel orodje PURES 3: VracljiveIzgubeW). Kadar sta TSV in ogrevanje v istem
@@ -22,6 +22,38 @@ final class PrenosVracljivihIzgub
     private array $poConah = [];
 
     /**
+     * @var array<string, array> Dobitki iz že izračunanih sistemov ogrevanja in njihove TSV.
+     */
+    private array $zaHlajenje = [];
+
+    /**
+     * Ogrevanje zmanjša porabo zaradi dobitkov TSV, pri hlajenju pa isti dobitki ostanejo v coni.
+     * Po ogrevanju je v vracljiveIzgubeVCono že zajeta tudi prejeta toplota TSV.
+     *
+     * @param \App\Calc\GF\TSS\OHTSistemi\OHTSistem $sistem Sistem v obravnavani coni
+     * @param \stdClass $cona Podatki cone
+     * @param \stdClass $okolje Podatki okolja
+     * @return void
+     */
+    public function analiziraj(OHTSistem $sistem, \stdClass $cona, \stdClass $okolje): void
+    {
+        $id = $cona->id;
+        $sistem->prejeteVracljiveIzgubeVOgrevanje = $this->zaSistem($id);
+        $sistem->prejeteVracljiveIzgubeVHlajenje = $this->zaHlajenje[$id] ?? [];
+        $sistem->analiza($cona, $okolje);
+        $this->poSistemu($id, isset($sistem->ogrevanje), $sistem->vracljiveIzgubeVOgrevanje);
+
+        if (isset($sistem->hlajenje)) {
+            $this->zaHlajenje[$id] = [];
+        } elseif (isset($sistem->ogrevanje)) {
+            $this->zaHlajenje[$id] = array_sum_values(
+                $sistem->prejeteVracljiveIzgubeVHlajenje,
+                $sistem->ogrevanje->vracljiveIzgubeVCono
+            );
+        }
+    }
+
+    /**
      * Ali je sistem samo za pripravo TSV (brez ogrevanja)
      *
      * @param \stdClass $sistem Vhodni podatki sistema OHT
@@ -33,7 +65,7 @@ final class PrenosVracljivihIzgub
     }
 
     /**
-     * Vrstni red izračuna: najprej sistemi samo za TSV, nato ostali; znotraj skupin ostane vrstni red vhoda.
+     * Najprej TSV, nato ogrevanje, nazadnje ločeno hlajenje. Vrstni red znotraj skupin ostane enak.
      *
      * @param array<\stdClass> $sistemi Vhodni podatki sistemov OHT
      * @return array<\stdClass>
@@ -41,9 +73,10 @@ final class PrenosVracljivihIzgub
     public static function vrstniRed(array $sistemi): array
     {
         $tsv = array_values(array_filter($sistemi, fn($s) => self::samoTSV($s)));
-        $ostali = array_values(array_filter($sistemi, fn($s) => !self::samoTSV($s)));
+        $ogrevanje = array_filter($sistemi, fn($s) => !empty($s->ogrevanje));
+        $ostali = array_filter($sistemi, fn($s) => empty($s->ogrevanje) && empty($s->tsv));
 
-        return array_merge($tsv, $ostali);
+        return array_merge($tsv, $ogrevanje, $ostali);
     }
 
     /**

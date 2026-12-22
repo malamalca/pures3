@@ -143,7 +143,7 @@ class IzracunTSS extends Command
             if (!$this->validateSchema(json: $TSSSistemiOHT, schema: 'ogrevanje', area: 'Pures')) {
                 throw new \Exception('Napake v opisu TSS Ogrevanje, hlajenje in TSV.');
             }
-            // vračljive izgube TSV se prenesejo v ogrevanje tudi med ločenimi sistemi iste cone
+            // Vračljive izgube med ločenimi sistemi TSV, ogrevanja in hlajenja iste cone.
             $prenosIzgub = new PrenosVracljivihIzgub();
             foreach (PrenosVracljivihIzgub::vrstniRed($TSSSistemiOHT) as $sistem) {
                 $cona = array_first_callback($cone, fn($cona) => $cona->id == $sistem->idCone);
@@ -156,14 +156,7 @@ class IzracunTSS extends Command
                     throw new \Exception(sprintf('TSS OHT: Sistem "%s" ne obstaja.', $sistem->id));
                 }
 
-                $sistemOHT->prejeteVracljiveIzgubeVOgrevanje = $prenosIzgub->zaSistem($sistem->idCone);
-                $sistemOHT->analiza($cona, $okolje);
-
-                $prenosIzgub->poSistemu(
-                    $sistem->idCone,
-                    !empty($sistem->ogrevanje),
-                    $sistemOHT->vracljiveIzgubeVOgrevanje
-                );
+                $prenosIzgub->analiziraj($sistemOHT, $cona, $okolje);
 
                 // brez odvedene toplote hlajenja, ki ni električna energija (OHTSistem::$energijaZaFotovoltaiko)
                 $elektrikaPoConah[$sistemOHT->idCone] = array_sum_values(
@@ -188,13 +181,7 @@ class IzracunTSS extends Command
                     foreach (PrenosVracljivihIzgub::vrstniRed($refTSSSistemiOHT) as $refSistemOHT) {
                         $referencniSistemOHT = SistemOHTFactory::create($refSistemOHT->vrsta, $refSistemOHT, true);
 
-                        $referencniSistemOHT->prejeteVracljiveIzgubeVOgrevanje = $prenosRefIzgub->zaSistem($cona->id);
-                        $referencniSistemOHT->analiza($cona, $okolje);
-                        $prenosRefIzgub->poSistemu(
-                            $cona->id,
-                            !empty($refSistemOHT->ogrevanje),
-                            $referencniSistemOHT->vracljiveIzgubeVOgrevanje
-                        );
+                        $prenosRefIzgub->analiziraj($referencniSistemOHT, $cona, $okolje);
 
                         $elektrikaPoReferencnihConah[$refSistemOHT->idCone] = array_sum_values(
                             $elektrikaPoReferencnihConah[$refSistemOHT->idCone],

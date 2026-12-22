@@ -75,9 +75,11 @@ class Hlajenje extends TSSInterface
 
         // iteracija za vračljive izgube
         for ($i = 0; $i < self::STEVILO_ITERACIJ; $i++) {
-            // ponovno poračunam potrebno energijo za ogrevanje
+            // PURES 3, AC1, vrstice 125–136. Vračljivo toploto prištejemo notranjim virom
+            // samo na kopiji cone za izračun TSS. Osnovni Q_C,nd stavbe ostane nespremenjen.
             $spremembaCone = new Cona(null, $cona);
-            $spremembaCone->vrnjeneIzgubeVOgrevanje = $vracljiveIzgube;
+            $spremembaCone->notranjiViriHlajenje =
+                array_sum_values($spremembaCone->notranjiViriHlajenje, $vracljiveIzgube);
             $spremembaCone->izracunFaktorjaIzkoristka();
             $spremembaCone->izracunEnergijeOgrevanjeHlajanje();
             $cona = $spremembaCone->export();

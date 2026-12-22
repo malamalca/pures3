@@ -275,6 +275,11 @@
             echo $this->element('elements'. DS . 'porociloPodatek', ['podatek' => $podatek]);
         }
     ?>
+    <?php foreach ($generator->opozorila ?? [] as $opozorilo) { ?>
+    <tr>
+        <td colspan="4"><strong>Opozorilo</strong> <?= h($opozorilo) ?></td>
+    </tr>
+    <?php } ?>
 </table>
 <br />
 <table border="1">

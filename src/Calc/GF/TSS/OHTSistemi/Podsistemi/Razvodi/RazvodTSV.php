@@ -112,7 +112,11 @@ class RazvodTSV extends Razvod
 
         foreach (array_keys(Calc::MESECI) as $mesec) {
             $stDni = Calc::steviloDni($mesec);
-            $stUr = 24 * $stDni;
+            // SIST EN 15316-3, tabela B.3. Za mesece brez potrebe po ogrevanju
+            // privzamemo 22 °C. Če bilanca cone manjka, ohranimo projektno temperaturo.
+            $temperaturaZnotrajOvoja = isset($cona->energijaOgrevanje[$mesec]) && $cona->energijaOgrevanje[$mesec] <= 0
+                ? 22
+                : $cona->notranjaTOgrevanje;
 
             // Q_w,d,l, col – toplotne izgube skupnega dela razdelilnega omrežja [kWh]
             // (enačba 120)
@@ -121,7 +125,7 @@ class RazvodTSV extends Razvod
                 $this->dvizniVod->toplotneIzgube($this, $cona, $this->dvizniVod->delezVOgrevaniConi) +
                 $this->prikljucniVod->toplotneIzgube($this, $cona, $this->prikljucniVod->delezVOgrevaniConi)) *
                 $stDni * $steviloUrCrpalke *
-                ($temperaturaCevovodaSCirkulacijo - $cona->notranjaTOgrevanje) / 1000;
+                ($temperaturaCevovodaSCirkulacijo - $temperaturaZnotrajOvoja) / 1000;
 
             $izgubeZunajOvoja_Cirkulacija =
                 ($this->horizontalniVod->toplotneIzgube($this, $cona, 1 - $this->horizontalniVod->delezVOgrevaniConi) +
@@ -135,7 +139,7 @@ class RazvodTSV extends Razvod
                 $this->dvizniVod->toplotneIzgube($this, $cona, $this->dvizniVod->delezVOgrevaniConi) +
                 $this->prikljucniVod->toplotneIzgube($this, $cona, $this->prikljucniVod->delezVOgrevaniConi)) *
                 $stDni * $steviloUrBrezCirkulacije *
-                ($temperaturaCevovodaBrezCirkulacije - $cona->notranjaTOgrevanje) / 1000;
+                ($temperaturaCevovodaBrezCirkulacije - $temperaturaZnotrajOvoja) / 1000;
 
             $izgubeZunajOvoja_BrezCirkulacije =
                 ($this->horizontalniVod->toplotneIzgube($this, $cona, 1 - $this->horizontalniVod->delezVOgrevaniConi) +

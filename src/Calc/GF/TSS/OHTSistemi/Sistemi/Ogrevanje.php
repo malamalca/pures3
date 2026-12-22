@@ -29,6 +29,11 @@ class Ogrevanje extends TSSInterface
     public array $vrnjeneIzgubeVOgrevanje = [];
 
     /**
+     * @var array Vračljive izgube TSV in ogrevanja po zadnji iteraciji [kWh].
+     */
+    public array $vracljiveIzgubeVCono = [];
+
+    /**
      * Class Constructor
      *
      * @param string|\stdClass $config Configuration
@@ -199,6 +204,8 @@ class Ogrevanje extends TSSInterface
                     array_sum_values($this->obnovljivaEnergija, $generator->obnovljivaEnergija['ogrevanje']);
             }
         }
+
+        $this->vracljiveIzgubeVCono = $vracljiveIzgube;
 
         $this->potrebnaEnergija = array_map(
             fn($e) => $e / $sistem->izkoristek,
