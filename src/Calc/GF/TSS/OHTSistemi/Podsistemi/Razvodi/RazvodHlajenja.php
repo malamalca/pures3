@@ -84,9 +84,7 @@ class RazvodHlajenja extends Razvod
      */
     public function potrebnaElektricnaEnergija($vneseneIzgube, $sistem, $cona, $okolje, $params = [])
     {
-        $generator = array_first_callback($sistem->generatorji, fn($g) => true);
-
-        if (!empty($this->crpalka) && !empty($generator->nazivnaMoc)) {
+        if (!empty($this->crpalka) && $sistem->nazivnaMocHlajenja() > 0) {
             // če električna moč obtočne črpalke ni podana, jo določimo iz hidravlične moči
             if (empty($this->crpalka->moc)) {
                 $hidravlicnaMoc = $this->izracunHidravlicneMoci($sistem, $cona, $okolje);
@@ -95,7 +93,7 @@ class RazvodHlajenja extends Razvod
             }
 
             foreach (array_keys(Calc::MESECI) as $mesec) {
-                $steviloUr = $sistem->steviloUrDelovanja($mesec, $cona, $okolje);
+                $steviloUr = $sistem->steviloUrHlajenja($mesec, $cona);
 
                 if ($vneseneIzgube[$mesec] > 0) {
                     $this->potrebnaElektricnaEnergija['hlajenje'][$mesec] = $steviloUr * $this->crpalka->moc * 0.001;
@@ -133,7 +131,7 @@ class RazvodHlajenja extends Razvod
         $deltaT = 6;
 
         // V – volumski pretok hladilnega medija [m³/h] (analogno enačbi 66)
-        $volumskiPretok = $sistem->standardnaMoc($cona, $okolje) / (1.15 * $deltaT);
+        $volumskiPretok = $sistem->nazivnaMocHlajenja() / (1.15 * $deltaT);
 
         // ΔpWE – tlačni padec generatorja hladu (uparjalnik) [kPa]
         $deltaP_WE = 20;

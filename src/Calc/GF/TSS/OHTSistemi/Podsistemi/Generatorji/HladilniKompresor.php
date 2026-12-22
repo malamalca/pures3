@@ -35,6 +35,14 @@ class HladilniKompresor extends Generator
      */
     public float $nazivnaMocPrenosnikaOdvodaToplote = 0;
 
+    // PURES 3, list C, E44 in E45 (kW električne moči na kW odvedene toplote).
+    public float $specificnaMocPrenosnikaOdvodaToplote = 0;
+    public float $specificnaMocCrpalkeHladilneVode = 0;
+    public array $odvedenaToplota = [];
+    public array $energijaPrenosnikaOdvodaToplote = [];
+    public array $energijaCrpalkeHladilneVode = [];
+    public array $opozorila = [];
+
     /**
      * Regulacija hladilne moči generatorja (orodje PURES 3, izbira E9). Brez nje je f_hr,pl = 1.
      */
@@ -152,6 +160,13 @@ class HladilniKompresor extends Generator
         $this->TizhodnegaZraka = $config->TizhodnegaZraka ?? 20;
 
         $this->nazivnaMocPrenosnikaOdvodaToplote = (float)($config->nazivnaMocPrenosnikaOdvodaToplote ?? 0);
+        $this->specificnaMocPrenosnikaOdvodaToplote = (float)($config->specificnaMocPrenosnikaOdvodaToplote ?? 0);
+        $this->specificnaMocCrpalkeHladilneVode = (float)($config->specificnaMocCrpalkeHladilneVode ?? 0);
+        foreach ([$this->specificnaMocPrenosnikaOdvodaToplote, $this->specificnaMocCrpalkeHladilneVode] as $moc) {
+            if ($moc < 0 || !is_finite($moc)) {
+                throw new \DomainException('Specifična električna moč mora biti končno nenegativno število.');
+            }
+        }
 
         if (
             $this->vrstaHlajenja == VrstaHlajenjaHladilnegaSistema::VodnoHlajen &&
@@ -183,11 +198,13 @@ class HladilniKompresor extends Generator
      */
     public function toplotneIzgube($vneseneIzgube, $sistem, $cona, $okolje, $params = [])
     {
+        $this->opozorila = [];
+        $this->odvedenaToplota = array_fill(0, 12, 0.0);
+        $this->TvstopneHladilneVode = array_fill(0, 12, 0.0);
         foreach (array_keys(Calc::MESECI) as $mesec) {
             $this->vneseneIzgube['hlajenje'][$mesec] = $vneseneIzgube[$mesec];
 
             $stDni = Calc::steviloDni($mesec);
-            $stUr = 24 * $stDni;
 
             $potrebnaEnergija = $this->energijaZaGenerator($sistem, $cona, $mesec);
 
@@ -236,7 +253,7 @@ class HladilniKompresor extends Generator
                         $this->kondenzatorVKanalu ? $cona->notranjaTHlajenje : $okolje->zunanjaT[$mesec];
                 }
 
-                $PLV = $f_C_pl_k * $this->faktorHrPl($temperaturaOkoljaKondenzatorja) * 1 * 1;
+                $PLV = $f_C_pl_k * $this->faktorHrPl($temperaturaOkoljaKondenzatorja, $mesec);
 
                 // f_EER_corr
                 $this->korekcijskiFaktorEER[$mesec] = $this->korekcijskiFaktorEER(
@@ -249,6 +266,13 @@ class HladilniKompresor extends Generator
 
                 $E_C_gen_el_in = $vneseneIzgube[$mesec] /
                     ($this->korekcijskiFaktorEER[$mesec] * $this->EER * $PLV);
+                if ($this->vrstaHlajenja == VrstaHlajenjaHladilnegaSistema::VodnoHlajen) {
+                    $this->odvedenaToplota[$mesec] = $this->izracunOdvedeneToplote(
+                        $vneseneIzgube[$mesec],
+                        $f_C_pl_k,
+                        $this->korekcijskiFaktorEER[$mesec]
+                    );
+                }
             } else {
                 $this->korekcijskiFaktorEER[$mesec] = 0;
                 $E_C_gen_el_in = 0;
@@ -306,12 +330,28 @@ class HladilniKompresor extends Generator
      * Brez regulacije hladilne moči generatorja (orodje PURES 3, izbira E9 = Ne) je f_hr,pl = 1.
      *
      * @param float $temperaturaOkoljaKondenzatorja ϑC,gen,hr,req,in,ref (°C)
+     * @param int $mesec Mesečni indeks
      * @return float
      */
-    private function faktorHrPl($temperaturaOkoljaKondenzatorja)
+    private function faktorHrPl($temperaturaOkoljaKondenzatorja, int $mesec)
     {
         if (!$this->regulacijaHladilneMoci) {
             return 1.0;
+        }
+
+        [$min, $max] = $this->vrstaKompresorja->obmocjeVeljavnostiFaktorA(
+            $this->vrstaHlajenja,
+            $this->vrstaOdvodaToplote
+        );
+        if ($temperaturaOkoljaKondenzatorja < $min || $temperaturaOkoljaKondenzatorja > $max) {
+            $this->opozorila[] = sprintf(
+                '%s – temperatura na vstopu v kondenzator (%.2f °C) je zunaj območja %.0f–%.0f °C. ' .
+                'Faktor f_hr,pl je izračunan z ekstrapolacijo.',
+                Calc::MESECI[$mesec],
+                $temperaturaOkoljaKondenzatorja,
+                $min,
+                $max
+            );
         }
 
         $a = $this->vrstaKompresorja->faktorA($this->vrstaHlajenja, $this->vrstaOdvodaToplote);
@@ -348,8 +388,8 @@ class HladilniKompresor extends Generator
      * Temperatura na vstopu je odvisna od temperature na izstopu iz prenosnika za odvod toplote,
      * ta pa spet od vstopne; odvedena toplota je poleg tega odvisna od f_EER,corr, torej od iskane
      * temperature. Orodje PURES 3 to krožno odvisnost razreši z iteracijo (makro prepiše vrstico
-     * 128 v vrstico 131), zato je tu enako: iteracija se začne pri računski vrednosti in teče do
-     * konvergence.
+     * 128 v vrstico 131 desetkrat od 25 °C). PHPures začne pri računski vrednosti in iterira
+     * do konvergence.
      *
      * @param float $vneseneIzgube Vnesene izgube predhodnih podsistemov v tem mesecu (kWh)
      * @param float $f_C_pl_k Faktor delne obremenitve kompresorja
@@ -390,8 +430,11 @@ class HladilniKompresor extends Generator
             $Tizstopna = $Tvstopna - $izkoristek * ($Tvstopna - $Tponora);
 
             // Q_hr,out - toplota, odvedena prek prenosnika
-            $odvedenaToplota = $vneseneIzgube *
-                (1 + 1 / ($this->EER * $f_C_pl_k * $this->korekcijskiFaktorEER($Tvstopna, $mesec)));
+            $odvedenaToplota = $this->izracunOdvedeneToplote(
+                $vneseneIzgube,
+                $f_C_pl_k,
+                $this->korekcijskiFaktorEER($Tvstopna, $mesec)
+            );
 
             $nova = $Tizstopna +
                 $odvedenaToplota / ($stUrNaMesec * $this->nazivnaMocPrenosnikaOdvodaToplote) * $deltaTref;
@@ -434,6 +477,19 @@ class HladilniKompresor extends Generator
     }
 
     /**
+     * Q_hr,out (PURES 3, list C, vrstica 140) uporablja samo f_C,pl,k in korekcijo EER, brez f_hr,pl.
+     *
+     * @param float $vhod Energija na vhodu generatorja [kWh]
+     * @param float $faktorObremenitve Faktor f_C,pl,k
+     * @param float $korekcijaEER Korekcija EER
+     * @return float
+     */
+    private function izracunOdvedeneToplote(float $vhod, float $faktorObremenitve, float $korekcijaEER): float
+    {
+        return $vhod * (1 + 1 / ($this->EER * $faktorObremenitve * $korekcijaEER));
+    }
+
+    /**
      * Izračun potrebne električne energije
      *
      * @param array $vneseneIzgube Vnesene izgube
@@ -445,24 +501,23 @@ class HladilniKompresor extends Generator
      */
     public function potrebnaElektricnaEnergija($vneseneIzgube, $sistem, $cona, $okolje, $params = [])
     {
-        if (!empty($this->mocRegulatorja)) {
-            foreach (array_keys(Calc::MESECI) as $mesec) {
-                $stDni = Calc::steviloDni($mesec);
-                $stUr = 24 * $stDni;
-                $this->stUrDelovanjaNaDan[$mesec] = $this->urDelovanjaNaDan($vneseneIzgube, $sistem, $cona, $mesec);
+        $vodno = $this->vrstaHlajenja == VrstaHlajenjaHladilnegaSistema::VodnoHlajen;
+        if ($vodno && !$this->odvedenaToplota) {
+            $this->toplotneIzgube($vneseneIzgube, $sistem, $cona, $okolje, $params);
+        }
+        $faktor = $this->vrstaRegulacijeTemperatureHladilneVode->faktorDelneObremenitve($this->vrstaOdvodaToplote);
+        foreach (array_keys(Calc::MESECI) as $mesec) {
+            $ure = $this->urDelovanjaNaDan($vneseneIzgube, $sistem, $cona, $mesec);
+            $this->stUrDelovanjaNaDan[$mesec] = $ure;
+            $regulatorji = $ure * Calc::steviloDni($mesec) * $this->steviloRegulatorjev * $this->mocRegulatorja * 0.001;
 
-                if ($vneseneIzgube[$mesec] > 0) {
-                    $this->potrebnaElektricnaEnergija['hlajenje'][$mesec] =
-                        $this->stUrDelovanjaNaDan[$mesec] * $stDni *
-                        $this->steviloRegulatorjev * $this->mocRegulatorja * 0.001;
-                } else {
-                    $this->potrebnaElektricnaEnergija['hlajenje'][$mesec] = 0;
-                }
-            }
-        } else {
-            foreach (array_keys(Calc::MESECI) as $mesec) {
-                $this->potrebnaElektricnaEnergija['hlajenje'][$mesec] = 0;
-            }
+            // PURES 3, list C, vrstici 44 in 45. Faktor delne obremenitve velja le za prenosnik.
+            $toplota = $vodno && $ure > 0 ? $this->odvedenaToplota[$mesec] : 0.0;
+            $this->energijaPrenosnikaOdvodaToplote[$mesec] =
+                $toplota * $this->specificnaMocPrenosnikaOdvodaToplote * $faktor;
+            $this->energijaCrpalkeHladilneVode[$mesec] = $toplota * $this->specificnaMocCrpalkeHladilneVode;
+            $this->potrebnaElektricnaEnergija['hlajenje'][$mesec] = $regulatorji +
+                $this->energijaPrenosnikaOdvodaToplote[$mesec] + $this->energijaCrpalkeHladilneVode[$mesec];
         }
     }
 
@@ -494,6 +549,8 @@ class HladilniKompresor extends Generator
      */
     public function export()
     {
+        $this->porociloPodatki = [];
+        $this->porociloNizi = [];
         $this->porociloPodatki[] = new TSSPorociloPodatek(
             'EER<sub>n</sub>',
             'Nazivni faktor energijske učinkovitosti',
@@ -534,6 +591,34 @@ class HladilniKompresor extends Generator
                 'kW'
             );
 
+            $this->porociloPodatki[] = new TSSPorociloPodatek(
+                'p<sub>hr,el</sub>',
+                'Specifična električna moč prenosnika za odvod toplote',
+                $this->specificnaMocPrenosnikaOdvodaToplote,
+                'kW/kW',
+                4
+            );
+            $this->porociloPodatki[] = new TSSPorociloPodatek(
+                'p<sub>dis,hr,el</sub>',
+                'Specifična električna moč črpalke hladilne vode',
+                $this->specificnaMocCrpalkeHladilneVode,
+                'kW/kW',
+                4
+            );
+            $this->porociloNizi[] = new TSSPorociloNiz(
+                'Whr',
+                'W<sub>hr,el,in</sub>',
+                'Električna energija prenosnika za odvod toplote',
+                $this->energijaPrenosnikaOdvodaToplote,
+                2
+            );
+            $this->porociloNizi[] = new TSSPorociloNiz(
+                'WdisHr',
+                'W<sub>dis,hr,el,in</sub>',
+                'Električna energija črpalke hladilne vode',
+                $this->energijaCrpalkeHladilneVode,
+                2
+            );
             $this->porociloNizi[] = new TSSPorociloNiz(
                 'Twat',
                 'ϑ<sub>C,wat,hr,in</sub>',
@@ -573,6 +658,14 @@ class HladilniKompresor extends Generator
         $sistem = parent::export();
 
         $sistem->nazivnaMoc = $this->nazivnaMoc;
+        $sistem->opozorila = $this->opozorila;
+        if ($this->vrstaHlajenja == VrstaHlajenjaHladilnegaSistema::VodnoHlajen) {
+            $sistem->specificnaMocPrenosnikaOdvodaToplote = $this->specificnaMocPrenosnikaOdvodaToplote;
+            $sistem->specificnaMocCrpalkeHladilneVode = $this->specificnaMocCrpalkeHladilneVode;
+            $sistem->odvedenaToplota = $this->odvedenaToplota;
+            $sistem->energijaPrenosnikaOdvodaToplote = $this->energijaPrenosnikaOdvodaToplote;
+            $sistem->energijaCrpalkeHladilneVode = $this->energijaCrpalkeHladilneVode;
+        }
 
         return $sistem;
     }

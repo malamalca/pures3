@@ -101,6 +101,26 @@ final class PloskovnoHlajenjeTest extends TestCase
         $this->assertEquals($expected, $roundedResult);
     }
 
+    public function testStropneIzgubePriEnakiObremenitviKotVExcelu(): void
+    {
+        // PURES 3 V200, B2. Vrstica 22 vsebuje obremenitev po vračljivih izgubah (AC1, vrstica 136).
+        $vhod = [0, 0, 0, 0, 276.356838, 553.754464, 952.156195, 908.398584, 295.644702, 0, 0, 0];
+        $cona = (object)['notranjaTHlajenje' => 25];
+        $okolje = (object)['zunanjaT' => [2, 4, 7, 11, 16, 19, 21, 21, 17, 12, 7, 3]];
+        $prenosnik = new PloskovnoHlajenje((object)[
+            'id' => 'P',
+            'sistem' => 'stropno',
+            'hidravlicnoUravnotezenje' => 'staticnoDviznihVodov',
+            'regulacijaTemperature' => 'referencniProstor',
+        ]);
+        $izgube = $prenosnik->toplotneIzgube($vhod, null, $cona, $okolje, ['namen' => 'hlajenje']);
+        // List C 1, vrstica 24. Vrstica 25 pripada razvodu.
+        $this->assertEquals(
+            [0, 0, 0, 0, 230.30, 230.73, 297.55, 283.87, 184.78, 0, 0, 0],
+            array_map(fn($q) => round($q, 2), $izgube['hlajenje'])
+        );
+    }
+
     public function testNepodprtaRegulacija(): void
     {
         $config = new \stdClass();

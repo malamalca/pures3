@@ -5,6 +5,7 @@ namespace App\Test\Pures\TSS\OHTSistemi;
 
 use App\Calc\GF\TSS\OHTSistemi\PrenosVracljivihIzgub;
 use App\Calc\GF\TSS\OHTSistemi\ToplovodniOHTSistem;
+use App\Calc\GF\TSS\SistemOHTFactory;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -82,6 +83,24 @@ final class PrenosVracljivihIzgubTest extends TestCase
         return [$coneIn[0], $okolje];
     }
 
+    public function testPoletnaTemperaturaZmanjsaVracljivoToplotoSamostojnegaRazvodaTSV(): void
+    {
+        [$cona, $okolje] = $this->conaInOkolje();
+        $sistem = new ToplovodniOHTSistem($this->sistemSamoTSV());
+        $sistem->analiza($cona, $okolje);
+
+        // Januarja in julija je enako število dni, razlika je 2 K pri vseh 24 urah na dan.
+        $razvod = $sistem->razvodi[0];
+        $ul = 0;
+        foreach ([$razvod->horizontalniVod, $razvod->dvizniVod, $razvod->prikljucniVod] as $vod) {
+            $ul += $vod->dolzina * $vod->toplotnaPrevodnost * $vod->delezVOgrevaniConi;
+        }
+        $razlika = $ul * 2 * 31 * 24 / 1000;
+        $this->assertGreaterThan(0, $razlika);
+        $vracljive = $sistem->vracljiveIzgubeVOgrevanje;
+        $this->assertEqualsWithDelta($razlika, $vracljive[0] - $vracljive[6], 1e-8);
+    }
+
     public function testVrstniRedNajprejSamoTSV(): void
     {
         $sistemi = [
@@ -103,6 +122,57 @@ final class PrenosVracljivihIzgubTest extends TestCase
 
         $prenos->poSistemu('Cona1', true, [10, 20]);
         $this->assertSame([], $prenos->zaSistem('Cona1'));
+    }
+
+    public function testStropnoHlajenjeVLocenemInZdruzenemSistemu(): void
+    {
+        [$cona, $okolje] = $this->conaInOkolje();
+        $prvotniViri = $cona->notranjiViriHlajenje;
+        $hlad = json_decode(<<<JSON
+        {
+            "id": "HLA", "vrsta": "hladilni", "idCone": "Cona1",
+            "hlajenje": {"generatorji":["K"],"prenosniki":["P"],"razvodi":["R"]},
+            "generatorji": [{"id":"K","vrsta":"hladilniKompresor","nazivnaMoc":5.5,"EER":3.5}],
+            "prenosniki": [{"id":"P","vrsta":"ploskovnoHlajenje","sistem":"stropno","mocRegulatorja":8,
+                "steviloRegulatorjev":1,"regulacijaTemperature":"referencniProstor",
+                "hidravlicnoUravnotezenje":"staticnoDviznihVodov"}],
+            "razvodi": [{"id":"R","vrsta":"hlajenje","idPrenosnika":"P","crpalka":{"moc":12}}]
+        }
+        JSON);
+        $brez = SistemOHTFactory::create('hladilni', $hlad);
+        $brez->analiza($cona, $okolje);
+        $skupen = json_decode($this->sistemZdruzen());
+        $skupen->hlajenje = $hlad->hlajenje;
+        $skupen->prenosniki[] = $hlad->prenosniki[0];
+        $skupen->generatorji[] = $hlad->generatorji[0];
+        $skupen->razvodi[] = $hlad->razvodi[0];
+        $oht = new ToplovodniOHTSistem($skupen);
+        $oht->analiza($cona, $okolje);
+        $this->assertEquals(5.5, $oht->nazivnaMocHlajenja());
+        $this->assertGreaterThan(
+            array_sum($brez->koncniPrenosniki[0]->toplotneIzgube['hlajenje']),
+            array_sum($oht->koncniPrenosniki[1]->toplotneIzgube['hlajenje'])
+        );
+        $vhod = [$hlad, json_decode($this->sistemSamoOgrevanje()), json_decode($this->sistemSamoTSV())];
+        $prenos = new PrenosVracljivihIzgub();
+        foreach (PrenosVracljivihIzgub::vrstniRed($vhod) as $cfg) {
+            $locen = SistemOHTFactory::create($cfg->vrsta, $cfg);
+            $prenos->analiziraj($locen, $cona, $okolje);
+        }
+        $this->assertSame('HLA', $locen->id);
+        $this->assertEqualsWithDelta(
+            $oht->hlajenje->energijaPoEnergentih['elektrika'],
+            $locen->hlajenje->energijaPoEnergentih['elektrika'],
+            1e-8
+        );
+        foreach ($oht->generatorji[2]->stUrDelovanjaNaDan as $mesec => $ure) {
+            $ure *= \App\Lib\Calc::steviloDni($mesec);
+            $regulator = $oht->koncniPrenosniki[1]->potrebnaElektricnaEnergija['hlajenje'][$mesec];
+            $crpalka = $oht->razvodi[2]->potrebnaElektricnaEnergija['hlajenje'][$mesec];
+            $this->assertEqualsWithDelta($ure * 0.008, $regulator, 1e-9);
+            $this->assertEqualsWithDelta($ure * 0.012, $crpalka, 1e-9);
+        }
+        $this->assertSame($prvotniViri, $cona->notranjiViriHlajenje);
     }
 
     /**

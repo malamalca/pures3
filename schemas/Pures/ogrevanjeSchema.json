@@ -329,6 +329,20 @@
                     "title": "Nazivna toplotna moč prenosnika za odvod toplote φ<sub>hr,n</sub> [kW]",
                     "description": "Obvezen podatek hladilnega kompresorja pri <code>vrstaHlajenja: \"vodno\"</code>, razen pri <code>vrstaRegulacijeTemperatureHladilneVode: \"konstantna\"</code>, kjer se ne uporabi. Vstopa v izračun temperature hladilne vode na vstopu v kondenzator. Premajhna vrednost potisne to temperaturo nad območje veljavnosti polinoma f<sub>hr,pl</sub> in izračun javi napako."
                 },
+                "specificnaMocPrenosnikaOdvodaToplote": {
+                    "type": "number",
+                    "minimum": 0,
+                    "default": 0,
+                    "title": "Specifična električna moč prenosnika za odvod toplote [kW/kW]",
+                    "description": "Samo za vodno hlajen kompresor (PURES 3, E44). Električna moč na enoto odvedene toplotne moči. Pri izračunu se upošteva faktor delne obremenitve prenosnika."
+                },
+                "specificnaMocCrpalkeHladilneVode": {
+                    "type": "number",
+                    "minimum": 0,
+                    "default": 0,
+                    "title": "Specifična električna moč črpalke hladilne vode [kW/kW]",
+                    "description": "Samo za vodno hlajen kompresor (PURES 3, E45). Električna moč črpalke na strani kondenzatorja na enoto odvedene toplotne moči. Črpalka razvoda ohlajene vode se poda ločeno."
+                },
                 "kondenzatorVKanalu": {
                     "type": "boolean",
                     "title": "Kondenzator je vgrajen v kanal (true/false)",

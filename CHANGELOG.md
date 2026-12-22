@@ -3,6 +3,16 @@
 ## 2026
 
 ### December
+- Razvod TSV v ogrevanem delu stavbe za mesece brez potrebe po ogrevanju uporablja 22 °C.
+  V mesecih z ogrevanjem ostane v veljavi projektna temperatura cone. Sprememba vpliva na
+  izgube razvoda in toploto, ki se vrača v cono, tudi pri ločenem sistemu TSV.
+- Pri hlajenju se v izračunu TSS upošteva vračljiva toplota TSV in ogrevanja v isti coni.
+  V kombiniranih sistemih se ure delovanja regulatorjev in črpalke hlajenja računajo iz hladilne
+  obremenitve in moči generatorja hladu. To lahko spremeni porabo elektrike obstoječih projektov.
+- Vodno hlajeni kompresorji podpirajo vnos specifičnih električnih moči prenosnika za odvod toplote
+  in črpalke hladilne vode. Poročilo opozori na ekstrapolacijo faktorja `f_hr,pl`.
+  [Vhodni podatki](schemas/Pures/ogrevanjeSchema.json) in
+  [primerjava s PURES 3](tests/Pures/TSS/Generatorji/HladilniKompresorTest.php).
 - Različica v2.0 zahteva PHP 8.2 ali novejši PHP 8.x. Composer ob namestitvi in posodobitvi
   pripravi pisave za TCPDF 7. Izvoz PDF preverja nov test z glavo, nogo in slovenskimi znaki.
 - PHPStan 2.4 in preverjanje kode na ravni 7 tudi v GitHub Actions.

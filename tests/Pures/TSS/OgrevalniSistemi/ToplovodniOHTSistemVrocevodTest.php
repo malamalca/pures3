@@ -157,6 +157,8 @@ final class ToplovodniOHTSistemVrocevodTest extends TestCase
         /** @var array $coneIn */
         $coneIn = json_decode(file_get_contents(PROJECTS . 'Pures' . DS . 'TestniProjekt' . DS . 'izracuni' . DS . 'cone.json'));
         $cona = $coneIn[0];
+        // Primerjava s stalnimi 20 °C v referenčnem izračunu TSV brez mesečne bilance ogrevanja.
+        unset($cona->energijaOgrevanje);
 
         $okolje = new \stdClass();
         $okolje->projektnaZunanjaT = -13;

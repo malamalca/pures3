@@ -303,6 +303,10 @@ class ShemeTest extends TestCase
     public static function primeriOgrevanje(): array
     {
         $generator = '"generatorji":[{"id":"G","vrsta":"elektricniGrelnik"}]';
+        $vodno = '[{"idCone":"C1","vrsta":"hladilni","hlajenje":{"generatorji":["K"]},' .
+            '"generatorji":[{"id":"K","vrsta":"hladilniKompresor","vrstaHlajenja":"vodno",' .
+            '"nazivnaMoc":6,"EER":4,"nazivnaMocPrenosnikaOdvodaToplote":7.5,' .
+            '"specificnaMocPrenosnikaOdvodaToplote":%s,"specificnaMocCrpalkeHladilneVode":%s}]}]';
 
         return [
             ['split sistem hlajenja z EER', '[{"id":"S","idCone":"C1","vrsta":"splitHlajenje","nazivnaMoc":5,"EER":3.2}]', true],
@@ -317,6 +321,9 @@ class ShemeTest extends TestCase
             ['plinski kotel brez tipa', '[{"idCone":"C1","vrsta":"toplovodni","generatorji":[{"id":"K","vrsta":"plinskiKotel","regulacija":"konstantnaTemperatura"}]}]', false],
             ['plinski kotel s tipom podpostaje', '[{"idCone":"C1","vrsta":"toplovodni","generatorji":[{"id":"K","vrsta":"plinskiKotel","tip":"toplovod","regulacija":"konstantnaTemperatura"}]}]', false],
             ['hladilni kompresor brez EER', '[{"idCone":"C1","vrsta":"hladilni","hlajenje":{"generatorji":["K"]},"generatorji":[{"id":"K","vrsta":"hladilniKompresor","nazivnaMoc":6}]}]', false],
+            ['vodno hlajenje s pomožno energijo', sprintf($vodno, '0.025', '0.012'), true],
+            ['negativna specifična moč prenosnika', sprintf($vodno, '-0.01', '0'), false],
+            ['negativna specifična moč črpalke', sprintf($vodno, '0', '-0.01'), false],
             ['sončni sprejemniki brez tipa', '[{"idCone":"C1","vrsta":"toplovodni","generatorji":[{"id":"S","vrsta":"solarniPaneli","povrsina":4}]}]', false],
             ['toplotna črpalka zemlja/voda s površinskim kolektorjem', '[{"idCone":"C1","vrsta":"toplovodni","generatorji":[{"id":"T","vrsta":"TC_zemljavoda","sistemVira":"povrsinskiKolektor"}]}]', true],
             ['toplotna črpalka zemlja/voda z neveljavnim sistemom vira', '[{"idCone":"C1","vrsta":"toplovodni","generatorji":[{"id":"T","vrsta":"TC_zemljavoda","sistemVira":"zrak"}]}]', false],

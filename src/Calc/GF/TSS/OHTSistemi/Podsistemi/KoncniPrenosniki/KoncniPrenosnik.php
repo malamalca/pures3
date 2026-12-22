@@ -240,12 +240,12 @@ abstract class KoncniPrenosnik extends TSSInterface
         $namen = $params['namen'];
 
         foreach (array_keys(Calc::MESECI) as $mesec) {
-            $stDni = Calc::steviloDni($mesec);
-            $stUrNaMesec = $stDni * 24;
+            $ure = $namen == 'hlajenje' ? $sistem->steviloUrHlajenja($mesec, $cona) :
+                $sistem->steviloUrDelovanja($mesec, $cona, $okolje);
 
             $this->potrebnaElektricnaEnergija[$namen][$mesec] =
                 ($this->steviloRegulatorjev * $this->mocRegulatorja + $this->mocAux) *
-                $sistem->steviloUrDelovanja($mesec, $cona, $okolje) / 1000;
+                $ure / 1000;
         }
 
         return $this->potrebnaElektricnaEnergija;

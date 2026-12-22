@@ -221,6 +221,111 @@ final class HladilniKompresorTest extends TestCase
     }
 
     /**
+     * PURES 3 V200, list C 1, julij. Isti vhod v obeh modelih, v Excelu 10 iteracij,
+     * v PHPures do konvergence. Primerjava vključuje vrstice 131, 35, 44 in 45.
+     */
+    public function testVodnoHlajenjePoExcelu(): void
+    {
+        $cona = $this->cona();
+        $cona->energijaHlajenje = array_fill(0, 12, 0.0);
+        $cona->energijaHlajenje[6] = 952.15619509526;
+        $cona->energijaRazvlazevanje = array_fill(0, 12, 0.0);
+        $vhod = $cona->energijaHlajenje;
+        $vhod[6] += 297.54881096727 + 62.48525030313;
+        $okolje = $this->okolje();
+        $okolje->zunanjaT[6] = 21;
+        $okolje->zunanjaVlaga[6] = 70;
+
+        $primeri = [
+            ['suhiPrenosnik', 'brezRegulacije', 30.79209, 157.52827, 38.12676, 18.30084],
+            ['suhiPrenosnik', 'konstantna', 45.0, 359.20996, 4.17635, 20.04646],
+            ['vodniHladilniStolp', 'spremenljiva', 26.27001, 137.68014, 29.57542, 17.74525],
+        ];
+        foreach ($primeri as [$odvod, $regulacija, $temperatura, $kompresor, $prenosnik, $crpalka]) {
+            $generator = new HladilniKompresor($this->vodnoHlajenConfig([
+                'nazivnaMoc' => 5.5,
+                'EER' => 3.5,
+                'TizhodnegaZraka' => 20,
+                'mocRegulatorja' => 0,
+                'vrstaOdvodaToplote' => $odvod,
+                'vrstaRegulacijeTemperatureHladilneVode' => $regulacija,
+                'specificnaMocPrenosnikaOdvodaToplote' => 0.025,
+                'specificnaMocCrpalkeHladilneVode' => 0.012,
+            ]));
+            $generator->analiza($vhod, null, $cona, $okolje, ['namen' => 'hlajenje']);
+            $this->assertEqualsWithDelta($temperatura, $generator->TvstopneHladilneVode[6], 0.05);
+            $this->assertEqualsWithDelta($kompresor, $generator->E_C_gen[6], 0.45);
+            $this->assertEqualsWithDelta($prenosnik, $generator->energijaPrenosnikaOdvodaToplote[6], 0.011);
+            $this->assertEqualsWithDelta($crpalka, $generator->energijaCrpalkeHladilneVode[6], 0.006);
+            $this->assertEqualsWithDelta(
+                $prenosnik + $crpalka,
+                array_sum($generator->potrebnaElektricnaEnergija['hlajenje']),
+                0.017
+            );
+            $izvoz = $generator->export();
+            $this->assertSame(0.025, $izvoz->specificnaMocPrenosnikaOdvodaToplote);
+            $this->assertSame($generator->energijaCrpalkeHladilneVode, $izvoz->energijaCrpalkeHladilneVode);
+        }
+    }
+
+    public function testPomoznaEnergijaInRegulacija(): void
+    {
+        $primeri = [
+            ['brezRegulacije', 'suhiPrenosnik', 1.0],
+            ['konstantna', 'suhiPrenosnik', 0.1],
+            ['spremenljiva', 'suhiPrenosnik', 0.45],
+            ['spremenljiva', 'vodniHladilniStolp', 0.8],
+        ];
+        foreach ($primeri as [$regulacija, $odvod, $faktor]) {
+            $generator = new HladilniKompresor($this->vodnoHlajenConfig([
+                'vrstaOdvodaToplote' => $odvod,
+                'vrstaRegulacijeTemperatureHladilneVode' => $regulacija,
+                'specificnaMocPrenosnikaOdvodaToplote' => 0.02,
+                'specificnaMocCrpalkeHladilneVode' => 0.01,
+            ]));
+            $generator->analiza($this->letneZahteve(), null, $this->cona(), $this->okolje(), ['namen' => 'hlajenje']);
+            // f_C,pl,k = 0,94 za batni kompresor pri obremenitvi 0,2. Regulator deluje 31 ur.
+            $q = 58.3 * (1 + 1 / (4 * 0.94 * $generator->korekcijskiFaktorEER[6]));
+            $this->assertEqualsWithDelta(
+                0.155 + $q * (0.02 * $faktor + 0.01),
+                $generator->potrebnaElektricnaEnergija['hlajenje'][6],
+                1e-9
+            );
+            $this->assertEquals(0, $generator->potrebnaElektricnaEnergija['hlajenje'][0]);
+        }
+    }
+
+    public function testOpozorilaZaEkstrapolacijo(): void
+    {
+        $generator = new HladilniKompresor($this->vodnoHlajenConfig(['vrstaOdvodaToplote' => 'vodniHladilniStolp']));
+        $generator->analiza($this->letneZahteve(), null, $this->cona(), $this->okolje(), ['namen' => 'hlajenje']);
+        $this->assertCount(2, $generator->export()->opozorila);
+        $this->assertStringContainsString('20–40 °C', $generator->opozorila[0]);
+        $this->assertEqualsWithDelta(0.155, $generator->potrebnaElektricnaEnergija['hlajenje'][6], 1e-9);
+
+        $generator = new HladilniKompresor($this->vodnoHlajenConfig([
+            'vrstaHlajenja' => 'zracno',
+            'specificnaMocPrenosnikaOdvodaToplote' => 0.01,
+            'specificnaMocCrpalkeHladilneVode' => 0.02,
+        ]));
+        $okolje = $this->okolje();
+        $okolje->zunanjaT[6] = 11;
+        $okolje->zunanjaT[7] = 36;
+        $generator->analiza($this->letneZahteve(), null, $this->cona(), $okolje, ['namen' => 'hlajenje']);
+        $this->assertCount(2, $generator->opozorila);
+        $this->assertStringContainsString('12–35 °C', $generator->opozorila[0]);
+        $this->assertEqualsWithDelta(0.155, $generator->potrebnaElektricnaEnergija['hlajenje'][6], 1e-9);
+        $generator->regulacijaHladilneMoci = false;
+        $generator->toplotneIzgube($this->letneZahteve(), null, $this->cona(), $okolje);
+        $this->assertSame([], $generator->opozorila);
+        $generator->regulacijaHladilneMoci = true;
+        $okolje->zunanjaT[6] = 12;
+        $okolje->zunanjaT[7] = 35;
+        $generator->toplotneIzgube($this->letneZahteve(), null, $this->cona(), $okolje);
+        $this->assertSame([], $generator->opozorila);
+    }
+
+    /**
      * Konstantna temperatura hladilne vode: brez iteracije, uporabi se računska vrednost
      * (45 °C za suhi prenosnik). Visoka temperatura kondenzatorja močno poslabša EER.
      */

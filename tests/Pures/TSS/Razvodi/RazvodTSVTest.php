@@ -175,6 +175,30 @@ final class RazvodTSVTest extends TestCase
         $this->assertEquals($expected, $roundedResult);
     }
 
+    public function testTemperaturaOkoliceCeviGledeNaMesecnoPotreboPoOgrevanju(): void
+    {
+        $cona = (object)[
+            'notranjaTOgrevanje' => 19,
+            'energijaOgrevanje' => [0 => 150, 6 => 0, 7 => 1],
+        ];
+        $razvod = new RazvodTSV((object)[
+            'vrsta' => 'toplavoda',
+            'crpalka' => (object)['casDelovanja' => 6],
+            'ceviHorizontaliVodi' => (object)['dolzina' => 10, 'Ucevi' => 1, 'delezVOgrevaniConi' => 0.5],
+            'ceviDvizniVodi' => (object)['dolzina' => 3, 'Ucevi' => 1],
+            'ceviPrikljucniVodi' => (object)['dolzina' => 2, 'Ucevi' => 1],
+        ]);
+        $izgube = $razvod->toplotneIzgube([], null, $cona, null, ['namen' => 'tsv']);
+
+        // Vsi izbrani meseci imajo 31 dni. Pri U = 1 je temperatura vode brez cirkulacije 25 °C.
+        $zunaj = 5 * 31 * (6 * (50 - 13) + 18 * (25 - 13)) / 1000;
+        foreach ([0 => 19, 6 => 22, 7 => 19, 11 => 19] as $mesec => $temperatura) {
+            $znotraj = 10 * 31 * (6 * (50 - $temperatura) + 18 * (25 - $temperatura)) / 1000;
+            $this->assertEqualsWithDelta($znotraj, $razvod->vracljiveIzgube['tsv'][$mesec], 1e-8);
+            $this->assertEqualsWithDelta($znotraj + $zunaj, $izgube['tsv'][$mesec], 1e-8);
+        }
+    }
+
     public function testPotrebnaElektricnaEnergija(): void
     {
         $sistem = new \stdClass();

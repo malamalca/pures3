@@ -66,6 +66,11 @@ abstract class OHTSistem extends TSSSistem
      */
     public array $prejeteVracljiveIzgubeVOgrevanje = [];
 
+    /**
+     * @var array Dobitki iz že izračunanih ogrevalnih sistemov iste cone, skupaj z njihovo TSV.
+     */
+    public array $prejeteVracljiveIzgubeVHlajenje = [];
+
     // prejete izgube drugih sistemov, po analizi povečane za lastne vračljive izgube TSV
     public array $vracljiveIzgubeVOgrevanje = [];
 
@@ -172,6 +177,41 @@ abstract class OHTSistem extends TSSSistem
      * @return float
      */
     abstract public function steviloUrDelovanja($mesec, $cona, $okolje): float;
+
+    /**
+     * Moč generatorja hladu tudi pri skupnem sistemu za ogrevanje in hlajenje.
+     *
+     * @return float
+     */
+    public function nazivnaMocHlajenja(): float
+    {
+        $id = $this->hlajenje->generatorji[0] ?? null;
+        $generator = $id === null ? ($this->generatorji[0] ?? null) :
+            array_first_callback($this->generatorji, fn($g) => $g->id === $id);
+
+        return (float)($generator->nazivnaMoc ?? 0);
+    }
+
+    /**
+     * Mesečne ure hlajenja za prenosnike in razvod (PURES 3, list C, vrstice 107–109).
+     *
+     * @param int $mesec Indeks meseca
+     * @param \stdClass $cona Podatki cone
+     * @return float
+     */
+    public function steviloUrHlajenja(int $mesec, \stdClass $cona): float
+    {
+        $potreba = $this->energijaHlajenjaZaGenerator($cona, $mesec);
+        if ($potreba <= 0) {
+            return 0.0;
+        }
+
+        return Calc::steviloDni($mesec) * self::urDelovanjaHlajenjaNaDan(
+            (float)($this->energijaZaUreDelovanjaHlajenja[$mesec] ?? $potreba),
+            $mesec,
+            $this->nazivnaMocHlajenja()
+        );
+    }
 
     /**
      * Ali generator hladu pokriva tudi energijo za razvlaževanje (Excel, list C, I101)
@@ -329,7 +369,10 @@ abstract class OHTSistem extends TSSSistem
             // agregat, tabela 12 priloge 1 pravilnika pa določa meje po vrsti generatorja
             // toplote. Kompresorsko hlajenje sem ne sodi.
 
-            //$this->hlajenje->vrnjeneIzgubeVOgrevanje = $this->vracljiveIzgubeVOgrevanje;
+            $this->hlajenje->vrnjeneIzgubeVOgrevanje = array_sum_values(
+                $this->prejeteVracljiveIzgubeVHlajenje,
+                $this->ogrevanje->vracljiveIzgubeVCono ?? $this->vracljiveIzgubeVOgrevanje
+            );
             $this->hlajenje->analiza([], $this, $cona, $okolje);
 
             $this->potrebnaEnergija =

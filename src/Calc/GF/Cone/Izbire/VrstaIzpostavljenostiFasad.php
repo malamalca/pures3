@@ -7,8 +7,8 @@ enum VrstaIzpostavljenostiFasad: string
 {
     use \App\Lib\Traits\GetOrdinalTrait;
 
-    case VecFasad = 'izpostavljenaEnaFasada';
-    case EnaFasada = 'izpostavljenihVecFasad';
+    case EnaFasada = 'izpostavljenaEnaFasada';
+    case VecFasad = 'izpostavljenihVecFasad';
 
     /**
      * Vrne faktor vetra po tabeli 8.8
